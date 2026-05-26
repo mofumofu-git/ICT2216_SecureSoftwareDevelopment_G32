@@ -1,0 +1,57 @@
+services:
+
+  # ── Web (PHP + Apache) ────────────────────────────────────────────────────
+  web:
+    build:
+      context: ./discussion_website        # root of the web build context
+      dockerfile: docker_files/Dockerfile  # Dockerfile inside discussion_website/
+    ports:
+      - "80:80"                          # http://localhost:8080 → Apache inside container
+    environment:
+      DB_HOST: db                          # matches the service name below
+      DB_PORT: "3306"
+      DB_NAME: website
+      DB_USER: root
+      DB_PASS: ""
+    depends_on:
+      db:
+        condition: service_healthy         # wait until MySQL is accepting connections
+    restart: unless-stopped
+
+  # ── Admin website (PHP + Apache) ─────────────────────────────────────────
+  admin_web:
+    build:
+      context: ./admin_website             # root of the admin build context
+      dockerfile: docker_files/Dockerfile  # Dockerfile inside admin_website/
+    ports:
+      - "8080:80"                          # http://localhost:8080 → admin panel
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: root
+      DB_PASS: ""
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── Database (MySQL 8) ────────────────────────────────────────────────────
+  db:
+    build:
+      context: ./sql_database              # root of the db build context
+      dockerfile: docker_files/Dockerfile  # Dockerfile inside sql_database/
+    ports:
+      - "3306:3306"                        # expose on 3307 to avoid clashing with local MySQL
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+      MYSQL_DATABASE: website
+    volumes:
+      # Bind mount: MySQL writes directly to this host folder.
+      # Data survives both "docker compose down" and "docker compose down -v".
+      - ./sql_database/mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
