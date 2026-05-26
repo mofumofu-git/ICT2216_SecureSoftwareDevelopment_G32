@@ -23,14 +23,14 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- users
 -- -------------------------------------------------------------
 CREATE TABLE `users` (
-    `user_id`          INT         NOT NULL AUTO_INCREMENT,
-    `user_email`       VARCHAR(32) NOT NULL,
-    `user_password`    VARCHAR(64) NOT NULL,
-    `user_name`        VARCHAR(64) NOT NULL,
-    `is_moderator`     TINYINT(1)  NOT NULL DEFAULT 0,
-    `points_count`     INT         NOT NULL DEFAULT 0,
-    `enrolled_program` VARCHAR(64) NOT NULL DEFAULT 'PROGRAM_PLACEHOLDER',
-    `cohort`           VARCHAR(32) NOT NULL DEFAULT 'COHORT_PLACEHOLDER',
+    `user_id`          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_email`       VARCHAR(32)  NOT NULL,
+    `user_password`    VARCHAR(64)  NOT NULL,
+    `user_name`        VARCHAR(64)  NOT NULL,
+    `is_moderator`     TINYINT(1)   NOT NULL DEFAULT 0,
+    `points_count`     INT UNSIGNED NOT NULL DEFAULT 0,
+    `enrolled_program` VARCHAR(64)  NOT NULL DEFAULT 'PROGRAM_PLACEHOLDER',
+    `cohort`           VARCHAR(32)  NOT NULL DEFAULT 'COHORT_PLACEHOLDER',
     PRIMARY KEY (`user_id`),
     UNIQUE KEY `user_email_UNIQUE` (`user_email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
@@ -44,7 +44,7 @@ INSERT INTO `users` (`user_id`, `user_email`, `user_password`, `user_name`, `is_
 -- modules
 -- -------------------------------------------------------------
 CREATE TABLE `modules` (
-    `module_id`   INT(11)      NOT NULL AUTO_INCREMENT,
+    `module_id`   INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `module_name` VARCHAR(128) NOT NULL,
     PRIMARY KEY (`module_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
@@ -56,8 +56,8 @@ INSERT INTO `modules` (`module_id`, `module_name`) VALUES
 -- module_moderator  (FK -> modules, users)
 -- -------------------------------------------------------------
 CREATE TABLE `module_moderator` (
-    `module_id` INT NOT NULL,
-    `user_id`   INT NOT NULL,
+    `module_id` INT UNSIGNED NOT NULL,
+    `user_id`   INT UNSIGNED NOT NULL,
     PRIMARY KEY (`module_id`, `user_id`),
     CONSTRAINT `fk_mm_module` FOREIGN KEY (`module_id`) REFERENCES `modules` (`module_id`) ON DELETE CASCADE,
     CONSTRAINT `fk_mm_user`   FOREIGN KEY (`user_id`)   REFERENCES `users`   (`user_id`)   ON DELETE CASCADE
@@ -67,9 +67,9 @@ CREATE TABLE `module_moderator` (
 -- topics  (FK -> modules, users)
 -- -------------------------------------------------------------
 CREATE TABLE `topics` (
-    `topic_id`    INT          NOT NULL AUTO_INCREMENT,
-    `module_id`   INT          NOT NULL,
-    `user_id`     INT          NOT NULL,
+    `topic_id`    INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `module_id`   INT UNSIGNED NOT NULL,
+    `user_id`     INT UNSIGNED NOT NULL,
     `created_at`  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `topic_name`  VARCHAR(128) NOT NULL,
     `is_reported` TINYINT(1)   NOT NULL DEFAULT 0,
@@ -85,15 +85,15 @@ INSERT INTO `topics` (`topic_id`, `module_id`, `user_id`, `created_at`, `topic_n
 -- threads  (FK -> topics, users)
 -- -------------------------------------------------------------
 CREATE TABLE `threads` (
-    `thread_id`       INT          NOT NULL AUTO_INCREMENT,
-    `topic_id`        INT          NOT NULL,
-    `user_id`         INT          NOT NULL,
-    `thread_name`     VARCHAR(128) NOT NULL,
-    `created_at`      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `thread_id`       INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    `topic_id`        INT UNSIGNED  NOT NULL,
+    `user_id`         INT UNSIGNED  NOT NULL,
+    `thread_name`     VARCHAR(128)  NOT NULL,
+    `created_at`      TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `thread_contents` VARCHAR(2048) NOT NULL,
-    `likes_count`     INT          NOT NULL DEFAULT 0,
-    `dislikes_count`  INT          NOT NULL DEFAULT 0,
-    `is_reported`     TINYINT(1)   NOT NULL DEFAULT 0,
+    `likes_count`     INT UNSIGNED  NOT NULL DEFAULT 0,
+    `dislikes_count`  INT UNSIGNED  NOT NULL DEFAULT 0,
+    `is_reported`     TINYINT(1)    NOT NULL DEFAULT 0,
     PRIMARY KEY (`thread_id`),
     CONSTRAINT `fk_threads_topic` FOREIGN KEY (`topic_id`) REFERENCES `topics` (`topic_id`) ON DELETE NO ACTION ON UPDATE NO ACTION,
     CONSTRAINT `fk_threads_user`  FOREIGN KEY (`user_id`)  REFERENCES `users`  (`user_id`)  ON DELETE NO ACTION ON UPDATE NO ACTION
@@ -107,16 +107,16 @@ INSERT INTO `threads` (`thread_id`, `topic_id`, `user_id`, `thread_name`, `creat
 -- comments  (FK -> threads, users)
 -- -------------------------------------------------------------
 CREATE TABLE `comments` (
-    `comment_id`       INT          NOT NULL AUTO_INCREMENT,
-    `thread_id`        INT          NOT NULL,
-    `user_id`          INT          NOT NULL,
-    `created_at`       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    `reply_comment_id` INT          NOT NULL DEFAULT 0,
-    `is_deleted`       TINYINT(1)   NOT NULL DEFAULT 0,
+    `comment_id`       INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    `thread_id`        INT UNSIGNED  NOT NULL,
+    `user_id`          INT UNSIGNED  NOT NULL,
+    `created_at`       TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `reply_comment_id` INT UNSIGNED  NOT NULL DEFAULT 0,
+    `is_deleted`       TINYINT(1)    NOT NULL DEFAULT 0,
     `comment_contents` VARCHAR(2048) NOT NULL,
-    `likes_count`      INT          NOT NULL DEFAULT 0,
-    `dislikes_count`   INT          NOT NULL DEFAULT 0,
-    `is_reported`      TINYINT(1)   NOT NULL DEFAULT 0,
+    `likes_count`      INT UNSIGNED  NOT NULL DEFAULT 0,
+    `dislikes_count`   INT UNSIGNED  NOT NULL DEFAULT 0,
+    `is_reported`      TINYINT(1)    NOT NULL DEFAULT 0,
     PRIMARY KEY (`comment_id`),
     CONSTRAINT `fk_comments_thread` FOREIGN KEY (`thread_id`) REFERENCES `threads` (`thread_id`) ON DELETE NO ACTION ON UPDATE NO ACTION,
     CONSTRAINT `fk_comments_user`   FOREIGN KEY (`user_id`)   REFERENCES `users`   (`user_id`)   ON DELETE NO ACTION ON UPDATE NO ACTION
@@ -136,10 +136,10 @@ INSERT INTO `comments` (`comment_id`, `thread_id`, `user_id`, `created_at`, `rep
 -- vote: 1 = like, -1 = dislike
 -- -------------------------------------------------------------
 CREATE TABLE `user_votes` (
-    `user_id`     INT        NOT NULL,
+    `user_id`     INT UNSIGNED NOT NULL,
     `target_type` ENUM('thread','comment') NOT NULL,
-    `target_id`   INT        NOT NULL,
-    `vote`        TINYINT(1) NOT NULL,
+    `target_id`   INT UNSIGNED NOT NULL,
+    `vote`        TINYINT(1)   NOT NULL DEFAULT 0,
     `created_at`  TIMESTAMP  NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`user_id`, `target_type`, `target_id`),
     CONSTRAINT `fk_uv_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE CASCADE
@@ -152,10 +152,10 @@ CREATE TABLE `user_votes` (
 -- is_resolved: 0 = open, 1 = dismissed/actioned by admin
 -- -------------------------------------------------------------
 CREATE TABLE `reports` (
-    `report_id`   INT          NOT NULL AUTO_INCREMENT,
-    `user_id`     INT          NOT NULL,
+    `report_id`   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`     INT UNSIGNED NOT NULL,
     `target_type` ENUM('thread','comment') NOT NULL,
-    `target_id`   INT          NOT NULL,
+    `target_id`   INT UNSIGNED NOT NULL,
     `reason`      VARCHAR(512) NOT NULL,
     `created_at`  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `is_resolved` TINYINT(1)   NOT NULL DEFAULT 0,

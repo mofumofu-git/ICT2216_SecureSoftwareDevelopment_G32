@@ -14,7 +14,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- admins
 -- -------------------------------------------------------------
 CREATE TABLE `admins` (
-    `admin_id`       INT(11)     NOT NULL AUTO_INCREMENT,
+    `admin_id`       INT UNSIGNED NOT NULL AUTO_INCREMENT,
     `admin_email`    VARCHAR(64) NOT NULL,
     `admin_password` VARCHAR(64) NOT NULL,
     `admin_name`     VARCHAR(64) NOT NULL,
