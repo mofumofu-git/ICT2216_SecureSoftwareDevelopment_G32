@@ -6,7 +6,7 @@ services:
       context: ./discussion_website        # root of the web build context
       dockerfile: docker_files/Dockerfile  # Dockerfile inside discussion_website/
     ports:
-      - "80:80"                          # http://localhost:8080 → Apache inside container
+      - "80:80"
     environment:
       DB_HOST: db                          # matches the service name below
       DB_PORT: "3306"
@@ -16,6 +16,9 @@ services:
     depends_on:
       db:
         condition: service_healthy         # wait until MySQL is accepting connections
+    networks:
+      - frontend
+      - backend
     restart: unless-stopped
 
   # ── Admin website (PHP + Apache) ─────────────────────────────────────────
@@ -24,7 +27,7 @@ services:
       context: ./admin_website             # root of the admin build context
       dockerfile: docker_files/Dockerfile  # Dockerfile inside admin_website/
     ports:
-      - "8080:80"                          # http://localhost:8080 → admin panel
+      - "8080:80"
     environment:
       DB_HOST: db
       DB_PORT: "3306"
@@ -33,6 +36,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    networks:
+      - frontend
+      - backend
     restart: unless-stopped
 
   # ── Database (MySQL 8) ────────────────────────────────────────────────────
@@ -40,8 +46,7 @@ services:
     build:
       context: ./sql_database              # root of the db build context
       dockerfile: docker_files/Dockerfile  # Dockerfile inside sql_database/
-    ports:
-      - "3306:3306"                        # expose on 3307 to avoid clashing with local MySQL
+    # No ports: mapping — db is unreachable from the host or the internet
     environment:
       MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
       MYSQL_DATABASE: website
@@ -54,4 +59,14 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
+    networks:
+      - backend
     restart: unless-stopped
+
+networks:
+  frontend:
+    driver: bridge          # internet-facing; web containers serve HTTP traffic here
+  backend:
+    driver: bridge
+    internal: true          # Docker blocks all external routing on this network;
+                            # db has no path to/from the host or the internet
