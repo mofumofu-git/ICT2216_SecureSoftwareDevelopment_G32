@@ -1,0 +1,97 @@
+<article class="{{ comment.comment_class }}" id="comment-{{ comment.id }}">
+    <div class="comment-header">
+        <div class="comment-meta">
+            <span class="{{ comment.avatar_class }}" aria-hidden="true">{{ comment.author_initial }}</span>
+            <span class="{{ comment.author_class }}">{{ comment.author }}</span>
+            <span class="comment-time">{{ comment.created_at }}</span>
+        </div>
+    </div>
+    <p class="{{ comment.body_class }}">{{ comment.body }}</p>
+
+    {% if not comment.is_deleted %}
+    <div class="comment-actions">
+        {% if current_user.id == comment.user_id %}
+        <span class="vote-btn disabled">Like {{ comment.likes_count }}</span>
+        {% else %}
+        <form method="post" action="{{ url_for('main.like', thread_id=thread.id) }}#comment-{{ comment.id }}" class="vote-form">
+            <input type="hidden" name="target_type" value="comment">
+            <input type="hidden" name="target_id" value="{{ comment.id }}">
+            <button type="submit" class="vote-btn like {% if comment.user_vote == 1 %}active{% endif %}">
+                Like {{ comment.likes_count }}
+            </button>
+        </form>
+        {% endif %}
+
+        {% if current_user.id != comment.user_id %}
+            {% if comment.user_has_reported %}
+            <span class="reported-label">Reported</span>
+            {% else %}
+            <details class="report-details">
+                <summary>Report</summary>
+                <form method="post" action="{{ url_for('main.report', thread_id=thread.id) }}#comment-{{ comment.id }}" class="report-form">
+                    <input type="hidden" name="target_type" value="comment">
+                    <input type="hidden" name="target_id" value="{{ comment.id }}">
+                    <label class="visually-hidden" for="report-comment-{{ comment.id }}">Reason</label>
+                    <textarea id="report-comment-{{ comment.id }}" name="reason" rows="2" maxlength="512" placeholder="Reason for reporting" required></textarea>
+                    <button type="submit" class="btn btn-secondary btn-sm">Submit</button>
+                </form>
+            </details>
+            {% endif %}
+        {% endif %}
+
+        {% if can_moderate_thread %}
+        <form method="post" action="{{ url_for('main.hide_comment_route', thread_id=thread.id, comment_id=comment.id) }}" class="vote-form">
+            <button type="submit" class="vote-btn">Hide</button>
+        </form>
+        {% endif %}
+
+        {% if current_user.id == comment.user_id %}
+        <button type="button" class="vote-btn" onclick="openModal('edit-comment-modal-{{ comment.id }}')">Edit</button>
+        {% endif %}
+
+        {% if can_moderate_thread or current_user.id == comment.user_id %}
+        <form method="post" action="{{ url_for('main.delete_comment_route', thread_id=thread.id, comment_id=comment.id) }}" class="vote-form" onsubmit="return confirm('Permanently delete this comment?')">
+            <button type="submit" class="vote-btn danger-inline">Delete</button>
+        </form>
+        {% endif %}
+    </div>
+
+    <form class="nested-reply-form" method="post" action="{{ url_for('main.thread', thread_id=thread.id) }}#comment-{{ comment.id }}">
+        <input type="hidden" name="reply_to_id" value="{{ comment.id }}">
+        <div class="form-group">
+            <label class="visually-hidden" for="reply-{{ comment.id }}">Reply</label>
+            <textarea id="reply-{{ comment.id }}" name="body" rows="2" maxlength="2048" placeholder="Reply to this comment"></textarea>
+        </div>
+        <button type="submit" class="btn btn-secondary btn-sm">Reply</button>
+    </form>
+
+    {% if current_user.id == comment.user_id %}
+    <div class="modal-backdrop" id="edit-comment-modal-{{ comment.id }}" hidden>
+        <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="edit-comment-title-{{ comment.id }}">
+            <div class="modal-header">
+                <h2 id="edit-comment-title-{{ comment.id }}">Edit Comment</h2>
+                <button type="button" class="modal-close" onclick="closeModal('edit-comment-modal-{{ comment.id }}')" aria-label="Close">&times;</button>
+            </div>
+            <form method="post" action="{{ url_for('main.edit_comment_route', thread_id=thread.id, comment_id=comment.id) }}">
+                <div class="form-group">
+                    <label for="comment-edit-{{ comment.id }}">Comment</label>
+                    <textarea id="comment-edit-{{ comment.id }}" name="comment_body" rows="5" maxlength="2048" required>{{ comment.body }}</textarea>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('edit-comment-modal-{{ comment.id }}')">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+    {% endif %}
+
+    {% if comment.children %}
+    <div class="comment-replies">
+        {% for comment in comment.children %}
+            {% include "partials/comment.html" %}
+        {% endfor %}
+    </div>
+    {% endif %}
+</article>

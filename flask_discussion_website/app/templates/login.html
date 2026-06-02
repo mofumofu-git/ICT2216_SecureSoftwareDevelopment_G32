@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In{% endblock %}
+{% block body_class %}login-page{% endblock %}
+
+{% block public_content %}
+<main class="login-wrapper">
+    <div class="container narrow">
+        <div class="card login-card">
+            <h1>Welcome Back</h1>
+            <p class="login-subtitle">Sign in to access your coursewide discussions</p>
+
+            {% if error %}
+            <div class="alert alert-error" role="alert">{{ error }}</div>
+            {% endif %}
+
+            <form method="post" action="{{ url_for('auth.login') }}" novalidate>
+                <div class="form-group">
+                    <label for="email">Email <span aria-hidden="true">*</span></label>
+                    <input type="email" id="email" name="email" required autocomplete="username" value="{{ request.form.get('email', '') }}">
+                </div>
+                <div class="form-group">
+                    <label for="password">Password <span aria-hidden="true">*</span></label>
+                    <input type="password" id="password" name="password" required autocomplete="current-password">
+                </div>
+                <button type="submit" class="btn btn-primary">Sign In</button>
+            </form>
+            <p class="auth-switch">
+                No account yet?
+                <a href="{{ url_for('auth.register') }}">Create one</a>
+            </p>
+        </div>
+    </div>
+</main>
+{% endblock %}

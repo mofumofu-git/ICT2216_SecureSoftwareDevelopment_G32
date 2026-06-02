@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}CourseDiscuss Flask{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    {% if current_user %}
+    <header class="site-header">
+        <div class="header-inner">
+            <a class="logo" href="{{ url_for('main.modules') }}">CourseDiscuss Flask</a>
+            <nav class="header-nav" aria-label="Primary">
+                <a class="nav-link" href="{{ url_for('auth.logout') }}">Logout</a>
+            </nav>
+        </div>
+    </header>
+    {% endif %}
+
+    {% if current_user %}
+    <main class="app-shell">
+        <aside class="app-sidebar">
+            {% block sidebar %}
+            <div class="sidebar-section">
+                <h2>Modules</h2>
+                <a class="sidebar-link" href="{{ url_for('main.modules') }}">All Modules</a>
+                {% for module in nav_modules %}
+                <a class="sidebar-link" href="{{ url_for('main.topics', module_id=module.id) }}">{{ module.name }}</a>
+                {% endfor %}
+            </div>
+            {% endblock %}
+        </aside>
+
+        <section class="app-content">
+            {% block content %}{% endblock %}
+        </section>
+
+        <aside class="profile-sidebar">
+            {% block profile_sidebar %}
+            <div class="profile-panel">
+                <span class="avatar profile-avatar" aria-hidden="true">{{ current_user.initial }}</span>
+                <h2>{{ current_user.display_name }}</h2>
+                <p>{{ current_user.email }}</p>
+                <div class="profile-points">
+                    <span>{{ current_user.points_count }}</span>
+                    <small>points</small>
+                </div>
+                <span class="tag tag-topic">{{ "Moderator" if current_user.is_moderator else "Student" }}</span>
+                <a class="btn btn-secondary side-action" href="{{ url_for('main.account') }}">My Account</a>
+                <a class="btn btn-secondary side-action" href="{{ url_for('main.history') }}">View History</a>
+            </div>
+            {% endblock %}
+        </aside>
+    </main>
+    {% else %}
+    {% block public_content %}{% endblock %}
+    {% endif %}
+    <script>
+    function openModal(id) {
+        const modal = document.getElementById(id);
+        if (modal) modal.hidden = false;
+    }
+
+    function closeModal(id) {
+        const modal = document.getElementById(id);
+        if (modal) modal.hidden = true;
+    }
+
+    document.addEventListener("click", (event) => {
+        if (event.target.classList.contains("modal-backdrop")) {
+            event.target.hidden = true;
+        }
+    });
+    </script>
+</body>
+</html>

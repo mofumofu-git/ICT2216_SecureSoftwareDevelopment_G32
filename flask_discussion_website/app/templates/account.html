@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}My Account{% endblock %}
+
+{% block content %}
+<main class="page-main">
+    <div class="container">
+        <div class="page-header-row">
+            <div>
+                <h1>My Account</h1>
+                <p class="thread-excerpt">Manage your profile, password, points, and contribution record.</p>
+            </div>
+        </div>
+
+        <div class="account-grid">
+            <section class="thread-card account-panel" aria-labelledby="profile-heading">
+                <h2 id="profile-heading">Profile Details</h2>
+                {% if profile_error %}<div class="alert alert-error">{{ profile_error }}</div>{% endif %}
+                {% if profile_success %}<div class="alert alert-success">{{ profile_success }}</div>{% endif %}
+
+                <form method="post" action="{{ url_for('main.account') }}">
+                    <input type="hidden" name="action" value="profile">
+                    <div class="form-group">
+                        <label for="user_name">Display Name</label>
+                        <input type="text" id="user_name" name="user_name" maxlength="64" value="{{ account.user_name }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="user_email">Email</label>
+                        <input type="email" id="user_email" name="user_email" maxlength="40" value="{{ account.user_email }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="enrolled_program">Program</label>
+                        <input type="text" id="enrolled_program" name="enrolled_program" maxlength="64" value="{{ account.enrolled_program }}">
+                    </div>
+                    <div class="form-group">
+                        <label for="cohort">Cohort</label>
+                        <input type="text" id="cohort" name="cohort" maxlength="32" value="{{ account.cohort }}">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save Profile</button>
+                </form>
+            </section>
+
+            <section class="thread-card account-panel" aria-labelledby="password-heading">
+                <h2 id="password-heading">Change Password</h2>
+                {% if password_error %}<div class="alert alert-error">{{ password_error }}</div>{% endif %}
+                {% if password_success %}<div class="alert alert-success">{{ password_success }}</div>{% endif %}
+
+                <form method="post" action="{{ url_for('main.account') }}">
+                    <input type="hidden" name="action" value="password">
+                    <div class="form-group">
+                        <label for="current_password">Current Password</label>
+                        <input type="password" id="current_password" name="current_password" required autocomplete="current-password">
+                    </div>
+                    <div class="form-group">
+                        <label for="new_password">New Password</label>
+                        <input type="password" id="new_password" name="new_password" maxlength="64" required autocomplete="new-password">
+                    </div>
+                    <div class="form-group">
+                        <label for="confirm_password">Confirm New Password</label>
+                        <input type="password" id="confirm_password" name="confirm_password" maxlength="64" required autocomplete="new-password">
+                    </div>
+                    <button type="submit" class="btn btn-primary">Change Password</button>
+                </form>
+            </section>
+        </div>
+
+        <section class="history-section" aria-labelledby="points-heading">
+            <div class="section-heading-row">
+                <h2 id="points-heading">Points & Contributions</h2>
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('main.history') }}">Full History</a>
+            </div>
+
+            <div class="account-stats">
+                <div class="thread-card stat-card-lite">
+                    <span>{{ account.points_count }}</span>
+                    <small>Total Points</small>
+                </div>
+                <div class="thread-card stat-card-lite">
+                    <span>{{ summary.thread_count }}</span>
+                    <small>Threads Created</small>
+                </div>
+                <div class="thread-card stat-card-lite">
+                    <span>{{ summary.comment_count }}</span>
+                    <small>Comments Posted</small>
+                </div>
+                <div class="thread-card stat-card-lite">
+                    <span>{{ summary.thread_likes + summary.comment_likes }}</span>
+                    <small>Likes Received</small>
+                </div>
+            </div>
+        </section>
+
+        <section class="history-section" aria-labelledby="recent-heading">
+            <div class="section-heading-row">
+                <h2 id="recent-heading">Recent Contribution Record</h2>
+            </div>
+
+            <div class="account-grid">
+                <div class="thread-card account-panel">
+                    <h2>Recent Threads</h2>
+                    {% for thread in threads %}
+                    <a class="compact-history-link" href="{{ url_for('main.thread', thread_id=thread.id) }}">
+                        <strong>{{ thread.title }}</strong>
+                        <span>{{ thread.module_name }} / {{ thread.topic_name }}</span>
+                    </a>
+                    {% else %}
+                    <p class="thread-excerpt">No threads yet.</p>
+                    {% endfor %}
+                </div>
+
+                <div class="thread-card account-panel">
+                    <h2>Recent Comments</h2>
+                    {% for comment in comments %}
+                    <a class="compact-history-link" href="{{ url_for('main.thread', thread_id=comment.thread_id) }}#comment-{{ comment.id }}">
+                        <strong>{{ comment.thread_title }}</strong>
+                        <span>{{ comment.module_name }} / {{ comment.topic_name }}</span>
+                    </a>
+                    {% else %}
+                    <p class="thread-excerpt">No comments yet.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+    </div>
+</main>
+{% endblock %}

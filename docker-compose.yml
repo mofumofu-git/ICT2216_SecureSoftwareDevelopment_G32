@@ -41,6 +41,30 @@ services:
       - backend
     restart: unless-stopped
 
+  # Flask discussion website (Python + Jinja2)
+  flask_discussion_web:
+    build:
+      context: ./flask_discussion_website
+      dockerfile: Dockerfile
+    ports:
+      - "5000:5000"
+    environment:
+      FLASK_SECRET_KEY: "dev-change-me"
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: website
+      DB_USER: root
+      DB_PASS: ""
+    volumes:
+      - ./flask_discussion_website:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - frontend
+      - backend
+    restart: unless-stopped
+
   # ── Database (MySQL 8) ────────────────────────────────────────────────────
   db:
     build:
@@ -60,6 +84,31 @@ services:
       timeout: 5s
       retries: 6
     networks:
+      - backend
+    restart: unless-stopped
+
+  # Flask admin website (Python + Jinja2)
+  flask_admin_web:
+    build:
+      context: ./flask_admin_website
+      dockerfile: Dockerfile
+    ports:
+      - "5001:5001"
+    environment:
+      FLASK_SECRET_KEY: "admin-dev-change-me"
+      DB_HOST: db
+      DB_PORT: "3306"
+      ADMIN_DB_NAME: admin
+      SITE_DB_NAME: website
+      DB_USER: root
+      DB_PASS: ""
+    volumes:
+      - ./flask_admin_website:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - frontend
       - backend
     restart: unless-stopped
 

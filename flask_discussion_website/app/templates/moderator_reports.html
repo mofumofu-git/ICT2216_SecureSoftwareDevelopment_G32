@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Moderator Reports{% endblock %}
+
+{% block content %}
+<main class="page-main">
+    <div class="container">
+        <div class="page-header-row">
+            <div>
+                <h1>Reports</h1>
+                <p class="thread-excerpt">Open reports for modules you moderate.</p>
+            </div>
+        </div>
+
+        {% if not report_groups %}
+        <p class="thread-excerpt">No open reports for your modules.</p>
+        {% else %}
+        <div class="report-list">
+            {% for module_group in report_groups %}
+            <h2 class="report-group-heading">{{ module_group.name }}</h2>
+                {% for topic_group in module_group.topics %}
+                <h3 class="report-topic-heading">{{ topic_group.name }}</h3>
+                    {% for report in topic_group.reports %}
+                <article class="thread-card report-card">
+                    <div class="thread-meta">
+                        <span class="tag tag-topic">{{ report.target_label }}</span>
+                        <span>Reported by {{ report.reporter_name }}</span>
+                        <span>{{ report.created_at }}</span>
+                    </div>
+                    <h2>{{ report.thread_title }}</h2>
+                    <p class="thread-excerpt">{{ report.content_text }}</p>
+                    <div class="report-reason">
+                        <strong>Reason:</strong> {{ report.reason }}
+                    </div>
+                    <div class="thread-stats">
+                        <a href="{{ url_for('main.thread', thread_id=report.thread_id) }}">View thread</a>
+                    </div>
+                    <div class="moderation-actions">
+                        {% if report.is_thread %}
+                        <form method="post" action="{{ url_for('main.moderator_delete_thread', report_id=report.report_id) }}" onsubmit="return confirm('Delete this thread and its comments?')">
+                            <button type="submit" class="btn btn-danger btn-sm">Delete Thread</button>
+                        </form>
+                        {% else %}
+                        {% if report.can_hide_comment %}
+                        <form method="post" action="{{ url_for('main.moderator_hide_comment', report_id=report.report_id) }}">
+                            <button type="submit" class="btn btn-secondary btn-sm">Hide Comment</button>
+                        </form>
+                        {% endif %}
+                        <form method="post" action="{{ url_for('main.moderator_delete_comment', report_id=report.report_id) }}" onsubmit="return confirm('Permanently delete this comment?')">
+                            <button type="submit" class="btn btn-danger btn-sm">Delete Comment</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </article>
+                    {% endfor %}
+                {% endfor %}
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</main>
+{% endblock %}

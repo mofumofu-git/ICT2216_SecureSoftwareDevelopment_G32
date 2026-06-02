@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}{{ module.name }} Topics{% endblock %}
+
+{% block sidebar %}
+<div class="sidebar-section">
+    <h2>Modules</h2>
+    <a class="sidebar-link" href="{{ url_for('main.modules') }}">All Modules</a>
+    {% for nav_module in nav_modules %}
+    <a class="sidebar-link {% if nav_module.id == module.id %}active{% endif %}" href="{{ url_for('main.topics', module_id=nav_module.id) }}">{{ nav_module.name }}</a>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block profile_sidebar %}
+<div class="profile-panel">
+    <span class="avatar profile-avatar" aria-hidden="true">{{ current_user.initial }}</span>
+    <h2>{{ current_user.display_name }}</h2>
+    <p>{{ current_user.email }}</p>
+    <div class="profile-points">
+        <span>{{ current_user.points_count }}</span>
+        <small>points</small>
+    </div>
+    <span class="tag tag-topic">{{ "Moderator" if current_user.is_moderator else "Student" }}</span>
+    <a class="btn btn-secondary side-action" href="{{ url_for('main.account') }}">My Account</a>
+    <a class="btn btn-secondary side-action" href="{{ url_for('main.history') }}">View History</a>
+</div>
+{% if can_create_topic %}
+<button type="button" class="btn btn-primary side-action" onclick="openModal('create-topic-modal')">Create Topic</button>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<main class="page-main">
+    <div class="container">
+        <a href="{{ url_for('main.modules') }}" class="back-link">&larr; Back to Modules</a>
+
+        <div class="page-header-row">
+            <div>
+                <h1>{{ module.name }}</h1>
+            </div>
+        </div>
+
+        <form class="filters-bar" method="get" action="{{ url_for('main.topics', module_id=module.id) }}" role="search">
+            <div class="search-wrap">
+                <input type="search" name="q" placeholder="Search topics..." value="{{ search }}" aria-label="Search topics">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Search</button>
+        </form>
+
+        <div class="thread-list">
+            {% if not topics %}
+            <p class="thread-excerpt">No topics are available for this module.</p>
+            {% else %}
+                {% for topic in topics %}
+                <article class="thread-card">
+                    <a class="card-link" href="{{ url_for('main.topic_threads', topic_id=topic.id) }}">
+                        <div class="thread-meta">
+                            <span class="thread-author">{{ topic.author }}</span>
+                            <span class="thread-time">Created at: {{ topic.created_at }}</span>
+                        </div>
+                        <h2>{{ topic.name }}</h2>
+                        <div class="thread-stats">
+                            <span class="stat">{{ topic.thread_count }} {{ "thread" if topic.thread_count == 1 else "threads" }}</span>
+                            <span class="stat">{{ topic.reply_count }} {{ "reply" if topic.reply_count == 1 else "replies" }}</span>
+                        </div>
+                    </a>
+                    {% if current_user.id == topic.user_id or can_create_topic %}
+                    <div class="moderation-actions">
+                        {% if current_user.id == topic.user_id %}
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="openModal('edit-topic-modal-{{ topic.id }}')">Edit Topic</button>
+                        {% endif %}
+                        <form method="post" action="{{ url_for('main.delete_topic_route', topic_id=topic.id) }}" onsubmit="return confirm('Delete this topic and all its threads?')">
+                            <button type="submit" class="btn btn-danger btn-sm">Delete Topic</button>
+                        </form>
+                    </div>
+                    {% endif %}
+                </article>
+                {% if current_user.id == topic.user_id %}
+                <div class="modal-backdrop" id="edit-topic-modal-{{ topic.id }}" hidden>
+                    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="edit-topic-title-{{ topic.id }}">
+                        <div class="modal-header">
+                            <h2 id="edit-topic-title-{{ topic.id }}">Edit Topic</h2>
+                            <button type="button" class="modal-close" onclick="closeModal('edit-topic-modal-{{ topic.id }}')" aria-label="Close">&times;</button>
+                        </div>
+                        <form method="post" action="{{ url_for('main.edit_topic_route', topic_id=topic.id) }}">
+                            <div class="form-group">
+                                <label for="topic-edit-{{ topic.id }}">Topic Name</label>
+                                <input type="text" id="topic-edit-{{ topic.id }}" name="topic_name" maxlength="128" value="{{ topic.name }}" required>
+                            </div>
+                            <div class="modal-actions">
+                                <button type="button" class="btn btn-secondary" onclick="closeModal('edit-topic-modal-{{ topic.id }}')">Cancel</button>
+                                <button type="submit" class="btn btn-primary">Save</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                {% endif %}
+                {% endfor %}
+            {% endif %}
+        </div>
+    </div>
+</main>
+
+{% if can_create_topic %}
+<div class="modal-backdrop" id="create-topic-modal" hidden>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="create-topic-title">
+        <div class="modal-header">
+            <h2 id="create-topic-title">Create Topic</h2>
+            <button type="button" class="modal-close" onclick="closeModal('create-topic-modal')" aria-label="Close">&times;</button>
+        </div>
+        <form method="post" action="{{ url_for('main.create_topic_route', module_id=module.id) }}">
+            <div class="form-group">
+                <label for="topic_name">Topic Name</label>
+                <input type="text" id="topic_name" name="topic_name" maxlength="128" required>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('create-topic-modal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Create</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
