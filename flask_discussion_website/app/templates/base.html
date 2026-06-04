@@ -47,6 +47,9 @@
                     <small>points</small>
                 </div>
                 <span class="tag tag-topic">{{ "Moderator" if current_user.is_moderator else "Student" }}</span>
+                {% if current_user.is_moderator %}
+                <a class="btn btn-secondary side-action" href="{{ url_for('main.moderator_reports') }}">Reports</a>
+                {% endif %}
                 <a class="btn btn-secondary side-action" href="{{ url_for('main.account') }}">My Account</a>
                 <a class="btn btn-secondary side-action" href="{{ url_for('main.history') }}">View History</a>
             </div>

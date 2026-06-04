@@ -7,12 +7,18 @@ def cast_like(target_type, target_id, voter_id):
 
     target_table = "threads" if target_type == "thread" else "comments"
     target_pk = "thread_id" if target_type == "thread" else "comment_id"
+    like_table = "thread_likes" if target_type == "thread" else "comment_likes"
 
     db = get_db()
     try:
         with db.cursor() as cursor:
             cursor.execute(
-                f"SELECT user_id FROM {target_table} WHERE {target_pk} = %s",
+                f"""
+                SELECT user_id
+                FROM {target_table}
+                WHERE {target_pk} = %s
+                  {"AND is_deleted = 0" if target_type == "thread" else ""}
+                """,
                 (target_id,),
             )
             target = cursor.fetchone()
@@ -26,67 +32,29 @@ def cast_like(target_type, target_id, voter_id):
                 return "self_vote"
 
             cursor.execute(
-                """
-                SELECT vote
-                FROM user_votes
-                WHERE user_id = %s AND target_type = %s AND target_id = %s
+                f"""
+                SELECT 1
+                FROM {like_table}
+                WHERE user_id = %s AND {target_pk} = %s
                 """,
-                (voter_id, target_type, target_id),
+                (voter_id, target_id),
             )
-            existing_vote = cursor.fetchone()
-            old_vote = int(existing_vote["vote"]) if existing_vote else 0
+            existing_like = cursor.fetchone()
 
-            if old_vote == 1:
+            if existing_like:
                 new_vote = 0
-                like_delta = -1
                 point_delta = -1
                 cursor.execute(
-                    """
-                    DELETE FROM user_votes
-                    WHERE user_id = %s AND target_type = %s AND target_id = %s
-                    """,
-                    (voter_id, target_type, target_id),
+                    f"DELETE FROM {like_table} WHERE user_id = %s AND {target_pk} = %s",
+                    (voter_id, target_id),
                 )
             else:
                 new_vote = 1
-                like_delta = 1
                 point_delta = 1
-
-                if old_vote == -1:
-                    point_delta = 2
-                    cursor.execute(
-                        """
-                        UPDATE user_votes
-                        SET vote = 1
-                        WHERE user_id = %s AND target_type = %s AND target_id = %s
-                        """,
-                        (voter_id, target_type, target_id),
-                    )
-                    cursor.execute(
-                        f"""
-                        UPDATE {target_table}
-                        SET dislikes_count = GREATEST(CAST(dislikes_count AS SIGNED) - 1, 0)
-                        WHERE {target_pk} = %s
-                        """,
-                        (target_id,),
-                    )
-                else:
-                    cursor.execute(
-                        """
-                        INSERT INTO user_votes (user_id, target_type, target_id, vote)
-                        VALUES (%s, %s, %s, 1)
-                        """,
-                        (voter_id, target_type, target_id),
-                    )
-
-            cursor.execute(
-                f"""
-                UPDATE {target_table}
-                SET likes_count = GREATEST(CAST(likes_count AS SIGNED) + %s, 0)
-                WHERE {target_pk} = %s
-                """,
-                (like_delta, target_id),
-            )
+                cursor.execute(
+                    f"INSERT INTO {like_table} (user_id, {target_pk}) VALUES (%s, %s)",
+                    (voter_id, target_id),
+                )
             cursor.execute(
                 """
                 UPDATE users

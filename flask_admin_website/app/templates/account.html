@@ -55,7 +55,7 @@
 
         <section class="account-section" aria-labelledby="activity-heading">
             <div class="section-heading-row">
-                <h2 id="activity-heading">Platform Activity Summary</h2>
+                <h2 id="activity-heading">Administration Summary</h2>
                 <a class="btn btn-action" href="{{ url_for('main.dashboard') }}">Dashboard</a>
             </div>
 
@@ -63,10 +63,8 @@
                 <div class="stat-card"><span class="stat-value">{{ stats.users }}</span><span class="stat-label">Users</span></div>
                 <div class="stat-card"><span class="stat-value">{{ stats.moderators }}</span><span class="stat-label">Moderators</span></div>
                 <div class="stat-card"><span class="stat-value">{{ stats.modules }}</span><span class="stat-label">Modules</span></div>
-                <div class="stat-card"><span class="stat-value">{{ stats.threads }}</span><span class="stat-label">Threads</span></div>
-                <div class="stat-card"><span class="stat-value">{{ stats.comments }}</span><span class="stat-label">Comments</span></div>
             </div>
-            <p class="muted">Admin-specific contribution history is not stored in the current database, so this page shows platform-level activity available from existing records.</p>
+            <p class="muted">This admin panel is limited to user and module management.</p>
         </section>
     </div>
 </main>

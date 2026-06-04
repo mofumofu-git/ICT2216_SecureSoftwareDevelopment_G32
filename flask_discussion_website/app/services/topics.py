@@ -10,7 +10,7 @@ def get_topics(module_id, search=None):
                COUNT(DISTINCT c.comment_id) AS reply_count
         FROM topics t
         JOIN users u ON u.user_id = t.user_id
-        LEFT JOIN threads th ON th.topic_id = t.topic_id
+        LEFT JOIN threads th ON th.topic_id = t.topic_id AND th.is_deleted = 0
         LEFT JOIN comments c ON c.thread_id = th.thread_id
         WHERE t.module_id = %s
     """
@@ -41,7 +41,8 @@ def get_topic(topic_id):
     return fetch_one(
         """
         SELECT t.topic_id AS id, t.topic_name AS name, t.module_id,
-               t.user_id, m.module_name, t.created_at, u.user_name AS author
+               t.user_id, CONCAT(m.module_code, ' ', m.module_name) AS module_name,
+               t.created_at, u.user_name AS author
         FROM topics t
         JOIN modules m ON m.module_id = t.module_id
         JOIN users u ON u.user_id = t.user_id
@@ -94,20 +95,28 @@ def delete_topic(topic_id, actor_id):
                 if comment_ids:
                     comment_placeholders = ", ".join(["%s"] * len(comment_ids))
                     cursor.execute(
-                        f"DELETE FROM user_votes WHERE target_type = 'comment' AND target_id IN ({comment_placeholders})",
+                        f"DELETE FROM thread_best_answers WHERE comment_id IN ({comment_placeholders})",
                         tuple(comment_ids),
                     )
                     cursor.execute(
-                        f"DELETE FROM reports WHERE target_type = 'comment' AND target_id IN ({comment_placeholders})",
+                        f"DELETE FROM comment_reports WHERE comment_id IN ({comment_placeholders})",
+                        tuple(comment_ids),
+                    )
+                    cursor.execute(
+                        f"DELETE FROM comment_likes WHERE comment_id IN ({comment_placeholders})",
                         tuple(comment_ids),
                     )
 
                 cursor.execute(
-                    f"DELETE FROM user_votes WHERE target_type = 'thread' AND target_id IN ({placeholders})",
+                    f"DELETE FROM thread_best_answers WHERE thread_id IN ({placeholders})",
                     tuple(thread_ids),
                 )
                 cursor.execute(
-                    f"DELETE FROM reports WHERE target_type = 'thread' AND target_id IN ({placeholders})",
+                    f"DELETE FROM thread_reports WHERE thread_id IN ({placeholders})",
+                    tuple(thread_ids),
+                )
+                cursor.execute(
+                    f"DELETE FROM thread_likes WHERE thread_id IN ({placeholders})",
                     tuple(thread_ids),
                 )
                 cursor.execute(

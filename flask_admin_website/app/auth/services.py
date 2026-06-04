@@ -1,14 +1,12 @@
-from ..db import fetch_one, get_admin_db
+from ..dao import admin_repository
 
 
-def get_admin_by_email(email):
-    return fetch_one(
-        get_admin_db(),
-        """
-        SELECT admin_id, admin_email, admin_password, admin_name
-        FROM admins
-        WHERE LOWER(admin_email) = LOWER(%s)
-        LIMIT 1
-        """,
-        (email,),
-    )
+def authenticate_admin(email, password):
+    if not email or not password:
+        raise ValueError("Please enter your email and password.")
+
+    admin = admin_repository.find_by_email(email)
+    if admin is None or admin.admin_password != password:
+        raise ValueError("Invalid email or password.")
+
+    return admin
