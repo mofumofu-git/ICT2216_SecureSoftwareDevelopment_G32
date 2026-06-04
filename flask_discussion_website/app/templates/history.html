@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}My History{% endblock %}
+
+{% block content %}
+<main class="page-main">
+    <div class="container">
+        <div class="page-header-row">
+            <div>
+                <h1>My History</h1>
+                <p class="thread-excerpt">Your threads and comments across all modules.</p>
+            </div>
+        </div>
+
+        <section class="history-section" aria-labelledby="history-threads-heading">
+            <div class="section-heading-row">
+                <h2 id="history-threads-heading">Threads</h2>
+                <span class="stat">{{ threads|length }} total</span>
+            </div>
+
+            <div class="thread-list">
+                {% for thread in threads %}
+                <article class="thread-card">
+                    <a class="card-link" href="{{ url_for('main.thread', thread_id=thread.id) }}">
+                        <div class="thread-meta">
+                            <span class="thread-time">Created at: {{ thread.created_at }}</span>
+                        </div>
+                        <h2>{{ thread.title }}</h2>
+                        <p class="thread-excerpt">{{ thread.body_preview }}</p>
+                        <div class="tags">
+                            <span class="tag tag-module-full">{{ thread.module_name }}</span>
+                            <span class="tag tag-topic">{{ thread.topic_name }}</span>
+                        </div>
+                        <div class="thread-stats">
+                            <span class="stat">{{ thread.reply_count }} {{ "reply" if thread.reply_count == 1 else "replies" }}</span>
+                            <span class="stat">{{ thread.likes_count }} likes</span>
+                        </div>
+                    </a>
+                </article>
+                {% else %}
+                <p class="thread-excerpt">You have not created any threads yet.</p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="history-section" aria-labelledby="history-comments-heading">
+            <div class="section-heading-row">
+                <h2 id="history-comments-heading">Comments</h2>
+                <span class="stat">{{ comments|length }} total</span>
+            </div>
+
+            <div class="thread-list">
+                {% for comment in comments %}
+                <article class="thread-card">
+                    <a class="card-link" href="{{ url_for('main.thread', thread_id=comment.thread_id) }}#comment-{{ comment.id }}">
+                        <div class="thread-meta">
+                            <span class="thread-time">Posted at: {{ comment.created_at }}</span>
+                            {% if comment.is_deleted %}
+                            <span class="reported-label">{{ comment.status_label }}</span>
+                            {% endif %}
+                        </div>
+                        <h2>{{ comment.thread_title }}</h2>
+                        <p class="thread-excerpt">{{ comment.body_preview }}</p>
+                        <div class="tags">
+                            <span class="tag tag-module-full">{{ comment.module_name }}</span>
+                            <span class="tag tag-topic">{{ comment.topic_name }}</span>
+                        </div>
+                        <div class="thread-stats">
+                            <span class="stat">{{ comment.likes_count }} likes</span>
+                        </div>
+                    </a>
+                </article>
+                {% else %}
+                <p class="thread-excerpt">You have not posted any comments yet.</p>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+</main>
+{% endblock %}

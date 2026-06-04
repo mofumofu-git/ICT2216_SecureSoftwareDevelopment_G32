@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}{{ thread.title }}{% endblock %}
+
+{% block content %}
+<main class="page-main">
+    <div class="container">
+        <a href="{{ url_for('main.topic_threads', topic_id=thread.topic_id) }}" class="back-link">&larr; Back to Threads</a>
+
+        <article class="thread-detail">
+            <div class="thread-meta">
+                <span class="thread-avatar" aria-hidden="true">{{ thread.author_initial }}</span>
+                <span class="thread-author">{{ thread.author }}</span>
+                {% if thread.author_is_moderator %}
+                <span class="user-role-badge moderator-badge">Moderator</span>
+                {% else %}
+                <span class="user-info-badge">{{ thread.author_program }} &middot; {{ thread.author_cohort }}</span>
+                {% endif %}
+                <span class="thread-time">Created at: {{ thread.created_at }}</span>
+            </div>
+
+            <h1>{{ thread.title }}</h1>
+            <p class="thread-body">{{ thread.body }}</p>
+            <div class="tags">
+                <span class="tag tag-module-full">{{ thread.module_name }}</span>
+                <span class="tag tag-topic">{{ thread.topic_name }}</span>
+            </div>
+            <div class="thread-stats">
+                <span class="stat">{{ reply_count }} {{ "reply" if reply_count == 1 else "replies" }}</span>
+                <span class="stat">{{ thread.likes_count }} likes</span>
+                <span class="stat">{{ thread.dislikes_count }} dislikes</span>
+            </div>
+
+            {% if can_moderate_thread %}
+            <div class="moderation-actions">
+                <form method="post" action="{{ url_for('main.delete_thread_route', thread_id=thread.id) }}" onsubmit="return confirm('Delete this thread and all comments?')">
+                    <button type="submit" class="btn btn-danger btn-sm">Delete Thread</button>
+                </form>
+            </div>
+            {% endif %}
+
+            {% if current_user.id == thread.author_id %}
+            <div class="moderation-actions">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openModal('edit-thread-modal')">Edit Thread</button>
+                {% if not can_moderate_thread %}
+                <form method="post" action="{{ url_for('main.delete_thread_route', thread_id=thread.id) }}" onsubmit="return confirm('Delete this thread and all comments?')">
+                    <button type="submit" class="btn btn-danger btn-sm">Delete Thread</button>
+                </form>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <div class="vote-report-row">
+                {% if current_user.id == thread.author_id %}
+                <span class="vote-btn disabled">Like {{ thread.likes_count }}</span>
+                {% else %}
+                <form method="post" action="{{ url_for('main.like', thread_id=thread.id) }}" class="vote-form">
+                    <input type="hidden" name="target_type" value="thread">
+                    <input type="hidden" name="target_id" value="{{ thread.id }}">
+                    <button type="submit" class="vote-btn like {% if thread.user_vote == 1 %}active{% endif %}">
+                        Like {{ thread.likes_count }}
+                    </button>
+                </form>
+                {% endif %}
+
+                {% if current_user.id != thread.author_id %}
+                    {% if thread.user_has_reported %}
+                    <span class="reported-label">Reported</span>
+                    {% else %}
+                    <details class="report-details">
+                        <summary>Report</summary>
+                        <form method="post" action="{{ url_for('main.report', thread_id=thread.id) }}" class="report-form">
+                            <input type="hidden" name="target_type" value="thread">
+                            <input type="hidden" name="target_id" value="{{ thread.id }}">
+                            <label class="visually-hidden" for="report-thread-reason">Reason</label>
+                            <textarea id="report-thread-reason" name="reason" rows="2" maxlength="512" placeholder="Reason for reporting" required></textarea>
+                            <button type="submit" class="btn btn-secondary btn-sm">Submit</button>
+                        </form>
+                    </details>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </article>
+
+        <section class="replies-section" id="replies" aria-labelledby="replies-heading">
+            <h2 id="replies-heading">Replies ({{ reply_count }})</h2>
+
+            {% if error %}
+            <div class="alert alert-error" role="alert">{{ error }}</div>
+            {% endif %}
+
+            <form class="reply-form" method="post" action="{{ url_for('main.thread', thread_id=thread.id) }}#replies">
+                <input type="hidden" name="reply_to_id" value="0">
+                <div class="form-group">
+                    <label class="visually-hidden" for="reply-body">Your reply</label>
+                    <textarea id="reply-body" name="body" placeholder="Share your thoughts..." rows="4" maxlength="2048" required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Post Reply</button>
+            </form>
+
+            <div class="comment-list">
+                {% for comment in comments %}
+                    {% include "partials/comment.html" %}
+                {% else %}
+                <p class="thread-excerpt">No replies yet.</p>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
+</main>
+
+{% if current_user.id == thread.author_id %}
+<div class="modal-backdrop" id="edit-thread-modal" hidden>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="edit-thread-title">
+        <div class="modal-header">
+            <h2 id="edit-thread-title">Edit Thread</h2>
+            <button type="button" class="modal-close" onclick="closeModal('edit-thread-modal')" aria-label="Close">&times;</button>
+        </div>
+        <form method="post" action="{{ url_for('main.edit_thread_route', thread_id=thread.id) }}">
+            <div class="form-group">
+                <label for="thread-title-edit">Title</label>
+                <input type="text" id="thread-title-edit" name="thread_title" maxlength="128" value="{{ thread.title }}" required>
+            </div>
+            <div class="form-group">
+                <label for="thread-body-edit">Content</label>
+                <textarea id="thread-body-edit" name="thread_body" rows="6" maxlength="2048" required>{{ thread.body }}</textarea>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeModal('edit-thread-modal')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

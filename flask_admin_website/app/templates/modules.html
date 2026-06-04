@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+
+{% block title %}Modules{% endblock %}
+
+{% block content %}
+<main class="page-main">
+    <div class="container">
+        <h1>Modules</h1>
+
+        {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+        {% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+
+        <div class="card" style="margin-bottom:2rem;">
+            <h2>Create Module</h2>
+            <form method="post" action="{{ url_for('main.modules') }}" style="display:flex;gap:0.75rem;align-items:flex-end;flex-wrap:wrap;">
+                <input type="hidden" name="action" value="create">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="form-group" style="margin:0;flex:1;min-width:200px;">
+                    <label for="module_name">Module Name</label>
+                    <input type="text" id="module_name" name="module_name" maxlength="128" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm" style="margin-bottom:1px;">Create</button>
+            </form>
+        </div>
+
+        <h2>All Modules ({{ modules|length }})</h2>
+
+        {% if not modules %}
+            <p class="muted">No modules yet.</p>
+        {% else %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Module</th>
+                    <th>Assigned Moderators</th>
+                    <th>Topics</th>
+                    <th>Threads</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for module in modules %}
+                <tr>
+                    <td><strong>{{ module.module_name }}</strong></td>
+                    <td>
+                        {% if not module.has_assigned_moderators %}
+                            <span class="muted" style="font-size:0.85rem;">- None -</span>
+                        {% else %}
+                            {% for name in module.assigned_names %}
+                            <span class="role-badge role-moderator" style="margin:2px 2px 2px 0;">{{ name }}</span>
+                            {% endfor %}
+                        {% endif %}
+                    </td>
+                    <td>{{ module.topic_count }}</td>
+                    <td>{{ module.thread_count }}</td>
+                    <td class="action-cell">
+                        <button type="button" class="btn-action" onclick="togglePanel({{ module.module_id }})">Manage Moderators</button>
+                        <form method="post" action="{{ url_for('main.modules') }}" onsubmit="return confirm('Delete this module and all its content?')">
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="module_id" value="{{ module.module_id }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="btn-danger-sm">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                <tr id="panel-{{ module.module_id }}" hidden>
+                    <td colspan="5" style="padding:0;border-top:none;">
+                        <div style="background:#f5f3ff;border-top:2px solid var(--color-primary);border-bottom:1px solid var(--color-border);padding:1.25rem 1.5rem;">
+                            <form method="post" action="{{ url_for('main.modules') }}">
+                                <input type="hidden" name="action" value="update_staff">
+                                <input type="hidden" name="module_id" value="{{ module.module_id }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.6rem;margin-bottom:0.9rem;">
+                                    <span style="font-weight:700;font-size:0.9rem;white-space:nowrap;">Assign moderators - {{ module.module_name }}</span>
+                                    <input type="text" id="search-{{ module.module_id }}" placeholder="Search moderators..." autocomplete="off" oninput="filterModerators({{ module.module_id }})" style="flex:1;min-width:150px;max-width:260px;padding:0.35rem 0.65rem;font-size:0.85rem;border:1px solid var(--color-border);border-radius:6px;background:#fff;">
+                                    <button type="button" class="btn-action btn-sm" onclick="selectAll({{ module.module_id }}, true)">Select All</button>
+                                    <button type="button" class="btn-action btn-sm" onclick="selectAll({{ module.module_id }}, false)">Deselect All</button>
+                                </div>
+
+                                {% if not moderator_users %}
+                                    <p class="muted" style="font-size:0.85rem;margin:0 0 0.9rem;">No moderator users found.</p>
+                                {% else %}
+                                <ul id="list-{{ module.module_id }}" style="list-style:none;margin:0 0 1rem;padding:0;max-height:230px;overflow-y:auto;border:1px solid var(--color-border);border-radius:6px;background:#fff;">
+                                    {% for user in module.moderators %}
+                                    <li data-name="{{ user.data_name }}" style="border-bottom:1px solid #f0eeff;">
+                                        <label style="display:flex;align-items:center;gap:0.6rem;padding:0.55rem 0.9rem;cursor:pointer;font-size:0.9rem;font-weight:400;">
+                                            <input type="checkbox" name="moderator_ids" value="{{ user.user_id }}" {% if user.is_assigned %}checked{% endif %} style="width:auto;accent-color:var(--color-primary);">
+                                            {{ user.user_name }}
+                                        </label>
+                                    </li>
+                                    {% endfor %}
+                                </ul>
+                                {% endif %}
+
+                                <div style="display:flex;gap:0.5rem;">
+                                    <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                                    <button type="button" class="btn-action btn-sm" onclick="togglePanel({{ module.module_id }})">Cancel</button>
+                                </div>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function togglePanel(id) {
+    const row = document.getElementById('panel-' + id);
+    row.hidden = !row.hidden;
+    if (!row.hidden) {
+        const search = document.getElementById('search-' + id);
+        if (search) { search.value = ''; filterModerators(id); }
+    }
+}
+
+function filterModerators(id) {
+    const q = document.getElementById('search-' + id).value.toLowerCase().trim();
+    document.querySelectorAll('#list-' + id + ' li').forEach(li => {
+        li.hidden = (q !== '' && !li.dataset.name.includes(q));
+    });
+}
+
+function selectAll(id, state) {
+    document.querySelectorAll('#list-' + id + ' li').forEach(li => {
+        if (!li.hidden) {
+            li.querySelector('input[type="checkbox"]').checked = state;
+        }
+    });
+}
+</script>
+{% endblock %}

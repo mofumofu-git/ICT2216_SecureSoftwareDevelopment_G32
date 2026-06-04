@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}My Modules{% endblock %}
+
+{% block content %}
+<main class="page-main">
+    <div class="container">
+        <div class="page-header-row">
+            <h1>My Modules</h1>
+        </div>
+
+        <form class="filters-bar" method="get" action="{{ url_for('main.modules') }}" role="search">
+            <div class="search-wrap">
+                <input type="search" name="q" placeholder="Search modules..." value="{{ search }}" aria-label="Search modules">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Search</button>
+        </form>
+
+        <div class="thread-list">
+            {% if not modules %}
+            <p class="thread-excerpt">No modules are available.</p>
+            {% else %}
+                {% for module in modules %}
+                <article class="thread-card">
+                    <a class="card-link" href="{{ url_for('main.topics', module_id=module.id) }}">
+                        <h2>{{ module.name }}</h2>
+                        <p class="thread-excerpt">{{ module.moderator_label }}</p>
+                        <div class="thread-stats">
+                            <span class="stat">{{ module.topic_count }} {{ "topic" if module.topic_count == 1 else "topics" }}</span>
+                            <span class="stat">{{ module.thread_count }} {{ "thread" if module.thread_count == 1 else "threads" }}</span>
+                        </div>
+                    </a>
+                </article>
+                {% endfor %}
+            {% endif %}
+        </div>
+    </div>
+</main>
+{% endblock %}

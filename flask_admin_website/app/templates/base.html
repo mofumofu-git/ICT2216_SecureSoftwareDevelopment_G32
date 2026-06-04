@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}CourseDiscuss Admin{% endblock %} | CourseDiscuss Admin</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<header class="site-header">
+    <div class="header-inner">
+        <a class="logo" href="{{ url_for('main.dashboard') if current_admin else url_for('auth.login') }}">CourseDiscuss Admin</a>
+        {% if current_admin %}
+        <nav class="header-nav" aria-label="Admin navigation">
+            <a href="{{ url_for('main.dashboard') }}" class="nav-link">Dashboard</a>
+            <a href="{{ url_for('main.modules') }}" class="nav-link">Modules</a>
+            <a href="{{ url_for('main.users') }}" class="nav-link">Users</a>
+            <a href="{{ url_for('main.content') }}" class="nav-link">Content</a>
+            <a href="{{ url_for('main.reports') }}" class="nav-link" style="position:relative;">
+                Reports{% if open_report_count > 0 %} <span class="nav-badge">{{ open_report_count }}</span>{% endif %}
+            </a>
+            <a href="{{ url_for('main.account') }}" class="admin-name">{{ current_admin.name }}</a>
+            <a href="{{ url_for('auth.logout') }}" class="nav-link nav-link-danger">Log out</a>
+        </nav>
+        {% endif %}
+    </div>
+</header>
+
+{% block content %}{% endblock %}
+
+<footer class="site-footer">
+    <span>&copy; CourseDiscuss Admin</span>
+</footer>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

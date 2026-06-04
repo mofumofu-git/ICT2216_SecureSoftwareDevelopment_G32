@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Reports{% endblock %}
+
+{% block content %}
+<main class="page-main">
+    <div class="container">
+        <h1>Reports {% if open_count > 0 %}<span class="open-count">({{ open_count }} open)</span>{% endif %}</h1>
+
+        {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+        {% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+
+        {% if not reports %}
+            <p class="muted">No reports yet.</p>
+        {% else %}
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Type</th>
+                    <th>Content</th>
+                    <th>Reporter</th>
+                    <th>Reason</th>
+                    <th>Reported At</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for report in reports %}
+                <tr{% if report.row_style %} style="{{ report.row_style }}"{% endif %}>
+                    <td>
+                        <span class="report-type-badge report-type-{{ report.target_type }}">
+                            {{ report.type_label }}
+                        </span>
+                    </td>
+                    <td class="report-preview">
+                        {% if report.link_id > 0 %}
+                            <a href="http://localhost/thread.php?id={{ report.link_id }}" target="_blank" rel="noopener">{{ report.preview }}</a>
+                        {% else %}
+                            <span style="color:#6b7280;">{{ report.preview }}</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ report.reporter_name }}</td>
+                    <td class="report-reason">{{ report.reason }}</td>
+                    <td>{{ report.created_at }}</td>
+                    <td>
+                        {% if report.is_resolved %}
+                            <span class="status-resolved">Resolved</span>
+                        {% else %}
+                            <span class="status-open">Open</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if not report.is_resolved %}
+                        <div style="display:flex;flex-direction:column;gap:0.35rem;">
+                            <form method="post" action="{{ url_for('main.reports') }}">
+                                <input type="hidden" name="action" value="dismiss">
+                                <input type="hidden" name="report_id" value="{{ report.report_id }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button type="submit" class="btn-action btn-dismiss">Dismiss</button>
+                            </form>
+                            <form method="post" action="{{ url_for('main.reports') }}" onsubmit="return confirm('Permanently remove this {{ report.delete_target_label }}?')">
+                                <input type="hidden" name="action" value="{{ report.delete_action }}">
+                                <input type="hidden" name="report_id" value="{{ report.report_id }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                <button type="submit" class="btn-danger-sm">{{ report.delete_label }}</button>
+                            </form>
+                        </div>
+                        {% else %}
+                            <span class="muted" style="font-size:0.8rem;">-</span>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </div>
+</main>
+{% endblock %}
