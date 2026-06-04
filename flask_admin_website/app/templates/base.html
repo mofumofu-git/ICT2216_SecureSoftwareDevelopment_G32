@@ -15,10 +15,6 @@
             <a href="{{ url_for('main.dashboard') }}" class="nav-link">Dashboard</a>
             <a href="{{ url_for('main.modules') }}" class="nav-link">Modules</a>
             <a href="{{ url_for('main.users') }}" class="nav-link">Users</a>
-            <a href="{{ url_for('main.content') }}" class="nav-link">Content</a>
-            <a href="{{ url_for('main.reports') }}" class="nav-link" style="position:relative;">
-                Reports{% if open_report_count > 0 %} <span class="nav-badge">{{ open_report_count }}</span>{% endif %}
-            </a>
             <a href="{{ url_for('main.account') }}" class="admin-name">{{ current_admin.name }}</a>
             <a href="{{ url_for('auth.logout') }}" class="nav-link nav-link-danger">Log out</a>
         </nav>

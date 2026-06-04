@@ -5,23 +5,23 @@ from .modules import is_module_moderator
 def get_comments(thread_id, viewer_id=None):
     rows = fetch_all(
         """
-        SELECT c.comment_id AS id, c.thread_id, c.user_id, c.reply_comment_id,
+        SELECT c.comment_id AS id, c.thread_id, c.user_id, c.parent_comment_id AS reply_comment_id,
                c.comment_contents AS body, c.created_at, c.is_deleted,
-               c.likes_count, c.dislikes_count, u.user_name AS author,
+               (SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = c.comment_id) AS likes_count,
+               0 AS dislikes_count,
+               u.user_name AS author,
                u.is_moderator, u.enrolled_program, u.cohort,
-               COALESCE(uv.vote, 0) AS user_vote,
-               CASE WHEN ur.report_id IS NOT NULL THEN 1 ELSE 0 END AS user_has_reported
+               CASE WHEN cl.user_id IS NOT NULL THEN 1 ELSE 0 END AS user_vote,
+               CASE WHEN cr.report_id IS NOT NULL THEN 1 ELSE 0 END AS user_has_reported
         FROM comments c
         JOIN users u ON c.user_id = u.user_id
-        LEFT JOIN user_votes uv
-          ON uv.target_type = 'comment'
-         AND uv.target_id = c.comment_id
-         AND uv.user_id = %s
-        LEFT JOIN reports ur
-          ON ur.target_type = 'comment'
-         AND ur.target_id = c.comment_id
-         AND ur.user_id = %s
-         AND ur.is_resolved = 0
+        LEFT JOIN comment_likes cl
+          ON cl.comment_id = c.comment_id
+         AND cl.user_id = %s
+        LEFT JOIN comment_reports cr
+          ON cr.comment_id = c.comment_id
+         AND cr.user_id = %s
+         AND cr.status = 'pending'
         WHERE c.thread_id = %s
         ORDER BY c.comment_id ASC
         """,
@@ -58,12 +58,13 @@ def _initial(value):
 
 
 def create_comment(thread_id, user_id, body, reply_to_id=0):
+    parent_id = reply_to_id or None
     return execute(
         """
-        INSERT INTO comments (thread_id, user_id, comment_contents, reply_comment_id)
+        INSERT INTO comments (thread_id, user_id, comment_contents, parent_comment_id)
         VALUES (%s, %s, %s, %s)
         """,
-        (thread_id, user_id, body, reply_to_id),
+        (thread_id, user_id, body, parent_id),
     )
 
 
@@ -103,9 +104,13 @@ def hide_comment(comment_id, moderator_id):
     execute(
         """
         UPDATE comments
-        SET is_deleted = 1, is_reported = 0
+        SET is_deleted = 1
         WHERE comment_id = %s
         """,
+        (comment_id,),
+    )
+    execute(
+        "DELETE FROM thread_best_answers WHERE comment_id = %s",
         (comment_id,),
     )
     return "hidden"
@@ -138,15 +143,27 @@ def delete_comment(comment_id, actor_id):
     try:
         with db.cursor() as cursor:
             cursor.execute(
-                "DELETE FROM user_votes WHERE target_type = 'comment' AND target_id = %s",
+                "DELETE FROM comment_likes WHERE comment_id = %s",
                 (comment_id,),
             )
             cursor.execute(
-                "DELETE FROM reports WHERE target_type = 'comment' AND target_id = %s",
+                "DELETE FROM thread_best_answers WHERE comment_id = %s",
                 (comment_id,),
             )
             cursor.execute(
-                "DELETE FROM comments WHERE comment_id = %s",
+                """
+                UPDATE comment_reports
+                SET status = 'action_taken',
+                    reviewed_by = %s,
+                    reviewed_at = CURRENT_TIMESTAMP,
+                    moderation_action = 'deleted'
+                WHERE comment_id = %s
+                  AND status = 'pending'
+                """,
+                (actor_id, comment_id),
+            )
+            cursor.execute(
+                "UPDATE comments SET is_deleted = 1 WHERE comment_id = %s",
                 (comment_id,),
             )
         db.commit()

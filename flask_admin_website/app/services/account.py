@@ -1,62 +1,48 @@
-from ..db import execute, fetch_one, get_admin_db
+from ..dao import admin_repository
 
 
 def get_admin_account(admin_id):
-    return fetch_one(
-        get_admin_db(),
-        """
-        SELECT admin_id, admin_email, admin_password, admin_name
-        FROM admins
-        WHERE admin_id = %s
-        """,
-        (admin_id,),
-    )
+    return admin_repository.find_by_id(admin_id)
 
 
-def admin_email_exists(email, admin_id):
-    return fetch_one(
-        get_admin_db(),
-        """
-        SELECT admin_id
-        FROM admins
-        WHERE LOWER(admin_email) = LOWER(%s)
-          AND admin_id <> %s
-        LIMIT 1
-        """,
-        (email, admin_id),
-    ) is not None
+def update_admin_profile_details(admin_id, name, email):
+    if not name or not email:
+        raise ValueError("Name and email are required.")
+    if len(name) > 64:
+        raise ValueError("Name must be 64 characters or fewer.")
+    if len(email) > 64:
+        raise ValueError("Email must be 64 characters or fewer.")
+    if "@" not in email:
+        raise ValueError("Please enter a valid email address.")
+    if admin_repository.name_exists_for_other_admin(name, admin_id):
+        raise ValueError("Another admin already uses that name.")
+    if admin_repository.email_exists_for_other_admin(email, admin_id):
+        raise ValueError("Another admin already uses that email.")
+
+    admin = get_admin_account(admin_id)
+    if admin is None:
+        raise ValueError("Admin account not found.")
+
+    admin.admin_name = name
+    admin.admin_email = email
+    admin_repository.update_profile(admin)
+    return admin
 
 
-def admin_name_exists(name, admin_id):
-    return fetch_one(
-        get_admin_db(),
-        """
-        SELECT admin_id
-        FROM admins
-        WHERE LOWER(admin_name) = LOWER(%s)
-          AND admin_id <> %s
-        LIMIT 1
-        """,
-        (name, admin_id),
-    ) is not None
+def change_admin_password(admin_id, current_password, new_password, confirm_password):
+    if not current_password or not new_password or not confirm_password:
+        raise ValueError("Please complete all password fields.")
 
+    admin = get_admin_account(admin_id)
+    if admin is None:
+        raise ValueError("Admin account not found.")
+    if current_password != admin.admin_password:
+        raise ValueError("Current password is incorrect.")
+    if len(new_password) > 64:
+        raise ValueError("Password must be 64 characters or fewer.")
+    if new_password != confirm_password:
+        raise ValueError("New passwords do not match.")
 
-def update_admin_profile(admin_id, name, email):
-    return execute(
-        get_admin_db(),
-        """
-        UPDATE admins
-        SET admin_name = %s,
-            admin_email = %s
-        WHERE admin_id = %s
-        """,
-        (name, email, admin_id),
-    )
-
-
-def update_admin_password(admin_id, password):
-    return execute(
-        get_admin_db(),
-        "UPDATE admins SET admin_password = %s WHERE admin_id = %s",
-        (password, admin_id),
-    )
+    admin.admin_password = new_password
+    admin_repository.update_password(admin)
+    return admin

@@ -3,7 +3,6 @@ from flask import Flask
 from .auth import auth_bp, current_admin
 from .db import close_db
 from .routes import main_bp
-from .services.reports import count_open_reports
 
 
 def create_app():
@@ -19,7 +18,6 @@ def create_app():
         admin = current_admin()
         return {
             "current_admin": admin,
-            "open_report_count": count_open_reports() if admin else 0,
         }
 
     return app

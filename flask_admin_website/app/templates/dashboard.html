@@ -6,22 +6,18 @@
 <main class="page-main">
     <div class="container">
         <h1>Dashboard</h1>
-        <p class="subtitle">Overview of the CourseDiscuss platform.</p>
+        <p class="subtitle">Manage platform users and modules.</p>
 
         <div class="stat-grid">
             <div class="stat-card"><span class="stat-value">{{ stats.users }}</span><span class="stat-label">Total Users</span></div>
             <div class="stat-card"><span class="stat-value">{{ stats.moderators }}</span><span class="stat-label">Moderators</span></div>
             <div class="stat-card"><span class="stat-value">{{ stats.admins }}</span><span class="stat-label">Admins</span></div>
             <div class="stat-card"><span class="stat-value">{{ stats.modules }}</span><span class="stat-label">Modules</span></div>
-            <div class="stat-card"><span class="stat-value">{{ stats.topics }}</span><span class="stat-label">Topics</span></div>
-            <div class="stat-card"><span class="stat-value">{{ stats.threads }}</span><span class="stat-label">Threads</span></div>
-            <div class="stat-card"><span class="stat-value">{{ stats.comments }}</span><span class="stat-label">Comments</span></div>
         </div>
 
         <div class="quick-links">
             <a href="{{ url_for('main.modules') }}" class="btn btn-primary">Manage Modules</a>
             <a href="{{ url_for('main.users') }}" class="btn btn-primary">Manage Users</a>
-            <a href="{{ url_for('main.content') }}" class="btn btn-primary">Moderate Content</a>
         </div>
     </div>
 </main>
