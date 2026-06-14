@@ -10,6 +10,14 @@ class ModeratorOption:
 
 
 @dataclass
+class UserAccessOption:
+    user_id: int
+    user_name: str
+    data_name: str
+    has_access: bool = False
+
+
+@dataclass
 class ModuleAssignment:
     module_id: int
     user_id: int
@@ -27,7 +35,14 @@ class Module:
     assigned_ids: list[int] = field(default_factory=list)
     assigned_names: list[str] = field(default_factory=list)
     moderators: list[ModeratorOption] = field(default_factory=list)
+    access_ids: list[int] = field(default_factory=list)
+    access_names: list[str] = field(default_factory=list)
+    access_users: list[UserAccessOption] = field(default_factory=list)
 
     @property
     def has_assigned_moderators(self):
         return bool(self.assigned_names)
+
+    @property
+    def has_access_users(self):
+        return bool(self.access_names)

@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}{{ thread.title }}{% endblock %}
 
@@ -34,6 +34,7 @@
             {% if can_moderate_thread %}
             <div class="moderation-actions">
                 <form method="post" action="{{ url_for('main.delete_thread_route', thread_id=thread.id) }}" onsubmit="return confirm('Delete this thread and all comments?')">
+                    {{ csrf_field() }}
                     <button type="submit" class="btn btn-danger btn-sm">Delete Thread</button>
                 </form>
             </div>
@@ -44,6 +45,7 @@
                 <button type="button" class="btn btn-secondary btn-sm" onclick="openModal('edit-thread-modal')">Edit Thread</button>
                 {% if not can_moderate_thread %}
                 <form method="post" action="{{ url_for('main.delete_thread_route', thread_id=thread.id) }}" onsubmit="return confirm('Delete this thread and all comments?')">
+                    {{ csrf_field() }}
                     <button type="submit" class="btn btn-danger btn-sm">Delete Thread</button>
                 </form>
                 {% endif %}
@@ -55,6 +57,7 @@
                 <span class="vote-btn disabled">Like {{ thread.likes_count }}</span>
                 {% else %}
                 <form method="post" action="{{ url_for('main.like', thread_id=thread.id) }}" class="vote-form">
+                    {{ csrf_field() }}
                     <input type="hidden" name="target_type" value="thread">
                     <input type="hidden" name="target_id" value="{{ thread.id }}">
                     <button type="submit" class="vote-btn like {% if thread.user_vote == 1 %}active{% endif %}">
@@ -70,6 +73,7 @@
                     <details class="report-details">
                         <summary>Report</summary>
                         <form method="post" action="{{ url_for('main.report', thread_id=thread.id) }}" class="report-form">
+                            {{ csrf_field() }}
                             <input type="hidden" name="target_type" value="thread">
                             <input type="hidden" name="target_id" value="{{ thread.id }}">
                             <label class="visually-hidden" for="report-thread-reason">Reason</label>
@@ -84,12 +88,18 @@
 
         <section class="replies-section" id="replies" aria-labelledby="replies-heading">
             <h2 id="replies-heading">Replies ({{ reply_count }})</h2>
+            {% if can_select_best_answer and reply_count > 0 and not has_best_answer %}
+            <p class="thread-excerpt">As the thread owner, you can select one reply as the best answer.</p>
+            {% elif has_best_answer %}
+            <p class="thread-excerpt">A best answer has been selected for this thread.</p>
+            {% endif %}
 
             {% if error %}
             <div class="alert alert-error" role="alert">{{ error }}</div>
             {% endif %}
 
             <form class="reply-form" method="post" action="{{ url_for('main.thread', thread_id=thread.id) }}#replies">
+                {{ csrf_field() }}
                 <input type="hidden" name="reply_to_id" value="0">
                 <div class="form-group">
                     <label class="visually-hidden" for="reply-body">Your reply</label>
@@ -117,6 +127,7 @@
             <button type="button" class="modal-close" onclick="closeModal('edit-thread-modal')" aria-label="Close">&times;</button>
         </div>
         <form method="post" action="{{ url_for('main.edit_thread_route', thread_id=thread.id) }}">
+            {{ csrf_field() }}
             <div class="form-group">
                 <label for="thread-title-edit">Title</label>
                 <input type="text" id="thread-title-edit" name="thread_title" maxlength="128" value="{{ thread.title }}" required>

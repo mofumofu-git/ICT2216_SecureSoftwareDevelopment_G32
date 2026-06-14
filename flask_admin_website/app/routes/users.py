@@ -2,8 +2,7 @@ from flask import render_template, request
 
 from . import main_bp
 from ..auth import login_required
-from ..auth.session import csrf_token, verify_csrf
-from ..services.users import create_user, delete_user, get_users_by_role
+from ..services.users import user_service
 
 
 @main_bp.route("/users", methods=("GET", "POST"))
@@ -13,28 +12,47 @@ def users():
     success = ""
 
     if request.method == "POST":
-        verify_csrf()
         action = request.form.get("action", "")
 
         if action == "create":
             name = request.form.get("user_name", "").strip()
             email = request.form.get("user_email", "").strip()
             password = request.form.get("password", "")
-            is_moderator = request.form.get("role", "0") == "1"
 
             try:
-                create_user(name, email, password, is_moderator)
-                role = "Moderator" if is_moderator else "Student"
-                success = f'{role} "{name}" created successfully.'
+                user_service.create_user(name, email, password, False)
+                success = f'User "{name}" created successfully.'
             except ValueError as exc:
                 error = str(exc)
             except Exception as exc:
                 error = f"Could not create user: {exc}"
 
-        elif action == "delete":
-            user_id = int(request.form.get("user_id", "0") or 0)
+        elif action == "set_role":
+            user_id = _form_int("user_id")
+            is_moderator = request.form.get("is_moderator", "0") == "1"
             try:
-                delete_user(user_id)
+                user_service.update_user_moderator_status(user_id, is_moderator)
+                success = "User role updated."
+            except ValueError as exc:
+                error = str(exc)
+            except Exception as exc:
+                error = f"Could not update user role: {exc}"
+
+        elif action == "set_status":
+            user_id = _form_int("user_id")
+            account_status = request.form.get("account_status", "active")
+            try:
+                user_service.update_user_account_status(user_id, account_status)
+                success = "User account status updated."
+            except ValueError as exc:
+                error = str(exc)
+            except Exception as exc:
+                error = f"Could not update account status: {exc}"
+
+        elif action == "delete":
+            user_id = _form_int("user_id")
+            try:
+                user_service.delete_user(user_id)
                 success = "User deleted."
             except ValueError as exc:
                 error = str(exc)
@@ -43,9 +61,14 @@ def users():
 
     return render_template(
         "users.html",
-        moderators=get_users_by_role(True),
-        students=get_users_by_role(False),
-        csrf_token=csrf_token(),
+        users=user_service.get_users(),
         error=error,
         success=success,
     )
+
+
+def _form_int(field_name):
+    try:
+        return int(request.form.get(field_name, "0") or 0)
+    except ValueError:
+        return 0

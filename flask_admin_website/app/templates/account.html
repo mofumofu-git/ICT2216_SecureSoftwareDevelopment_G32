@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}My Account{% endblock %}
 
@@ -14,8 +14,8 @@
                 {% if profile_success %}<div class="alert alert-success">{{ profile_success }}</div>{% endif %}
 
                 <form method="post" action="{{ url_for('main.account') }}">
+                    {{ csrf_field() }}
                     <input type="hidden" name="action" value="profile">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <div class="form-group">
                         <label for="admin_name">Admin Name</label>
                         <input type="text" id="admin_name" name="admin_name" maxlength="64" value="{{ account.admin_name }}" required>
@@ -34,8 +34,8 @@
                 {% if password_success %}<div class="alert alert-success">{{ password_success }}</div>{% endif %}
 
                 <form method="post" action="{{ url_for('main.account') }}">
+                    {{ csrf_field() }}
                     <input type="hidden" name="action" value="password">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                     <div class="form-group">
                         <label for="current_password">Current Password</label>
                         <input type="password" id="current_password" name="current_password" required autocomplete="current-password">

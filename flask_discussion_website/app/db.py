@@ -1,45 +1,68 @@
-from flask import current_app, g
+import os
+
 import pymysql
+from flask import g
 from pymysql.cursors import DictCursor
 
 
-def get_db():
-    if "db" not in g:
-        g.db = pymysql.connect(
-            host=current_app.config["DB_HOST"],
-            port=current_app.config["DB_PORT"],
-            user=current_app.config["DB_USER"],
-            password=current_app.config["DB_PASS"],
-            database=current_app.config["DB_NAME"],
-            charset="utf8mb4",
+class DatabaseHelper:
+    def _connect(self):
+        return pymysql.connect(
+            host=os.environ.get("DB_HOST", "db"),
+            port=int(os.environ.get("DB_PORT", "3306")),
+            user=os.environ.get("DB_USER", "root"),
+            password=os.environ.get("DB_PASS", ""),
+            database=os.environ.get("DB_NAME", "website"),
             cursorclass=DictCursor,
             autocommit=False,
         )
-    return g.db
+
+    def get_db(self):
+        if "db" not in g:
+            g.db = self._connect()
+        return g.db
+
+    def close_db(self, error=None):
+        db = g.pop("db", None)
+        if db is not None:
+            db.close()
+
+    def fetch_one(self, sql, params=None):
+        with self.get_db().cursor() as cursor:
+            cursor.execute(sql, params or ())
+            return cursor.fetchone()
+
+    def fetch_all(self, sql, params=None):
+        with self.get_db().cursor() as cursor:
+            cursor.execute(sql, params or ())
+            return cursor.fetchall()
+
+    def execute(self, sql, params=None):
+        db = self.get_db()
+        with db.cursor() as cursor:
+            cursor.execute(sql, params or ())
+            db.commit()
+            return cursor.lastrowid
+
+
+db_helper = DatabaseHelper()
+
+
+def get_db():
+    return db_helper.get_db()
 
 
 def close_db(error=None):
-    db = g.pop("db", None)
-    if db is not None:
-        db.close()
+    return db_helper.close_db(error)
 
 
 def fetch_one(sql, params=None):
-    with get_db().cursor() as cursor:
-        cursor.execute(sql, params or ())
-        return cursor.fetchone()
+    return db_helper.fetch_one(sql, params)
 
 
 def fetch_all(sql, params=None):
-    with get_db().cursor() as cursor:
-        cursor.execute(sql, params or ())
-        return cursor.fetchall()
+    return db_helper.fetch_all(sql, params)
 
 
 def execute(sql, params=None):
-    db = get_db()
-    with db.cursor() as cursor:
-        cursor.execute(sql, params or ())
-        last_id = cursor.lastrowid
-    db.commit()
-    return last_id
+    return db_helper.execute(sql, params)

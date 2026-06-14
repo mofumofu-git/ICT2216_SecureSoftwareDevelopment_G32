@@ -2,27 +2,26 @@ from flask import abort, redirect, render_template, request, url_for
 
 from . import main_bp
 from ..auth import current_user, login_required
-from ..services.modules import get_module, is_module_moderator
-from ..services.threads import create_thread, get_threads
-from ..services.topics import create_topic, delete_topic, get_topic, get_topics, update_topic
+from ..services.threads import thread_service
+from ..services.topics import topic_service
 
 
 @main_bp.route("/modules/<int:module_id>/topics")
 @login_required
 def topics(module_id):
     user = current_user()
-    module = get_module(module_id)
-    if module is None:
-        abort(404)
-
     search = request.args.get("q", "").strip()
-    topics = get_topics(module_id, search=search or None)
-    can_create_topic = is_module_moderator(module_id, user["id"])
+    status, data = topic_service.get_topics_page_data(module_id, user["id"], search=search or None)
+    if status == "not_found":
+        abort(404)
+    if status == "forbidden":
+        abort(403)
+
     return render_template(
         "topics.html",
-        module=module,
-        topics=topics,
-        can_create_topic=can_create_topic,
+        module=data["module"],
+        topics=data["topics"],
+        can_create_topic=data["can_create_topic"],
         search=search,
     )
 
@@ -31,17 +30,16 @@ def topics(module_id):
 @login_required
 def create_topic_route(module_id):
     user = current_user()
-    module = get_module(module_id)
-    if module is None:
-        abort(404)
-    if not is_module_moderator(module_id, user["id"]):
-        abort(403)
-
     name = request.form.get("topic_name", "").strip()
-    if not name or len(name) > 128:
+
+    result = topic_service.create_topic(module_id, user["id"], name)
+    if result == "not_found":
+        abort(404)
+    if result == "forbidden":
+        abort(403)
+    if result == "invalid":
         abort(400)
 
-    create_topic(module_id, user["id"], name)
     return redirect(url_for("main.topics", module_id=module_id))
 
 
@@ -49,11 +47,13 @@ def create_topic_route(module_id):
 @login_required
 def delete_topic_route(topic_id):
     user = current_user()
-    topic = get_topic(topic_id)
-    if topic is None:
+    status, topic = topic_service.get_topic_for_user(topic_id, user["id"])
+    if status == "not_found":
         abort(404)
+    if status == "forbidden":
+        abort(403)
 
-    result = delete_topic(topic_id, user["id"])
+    result = topic_service.delete_topic(topic_id, user["id"])
     if result == "forbidden":
         abort(403)
 
@@ -64,17 +64,19 @@ def delete_topic_route(topic_id):
 @login_required
 def edit_topic_route(topic_id):
     user = current_user()
-    topic = get_topic(topic_id)
-    if topic is None:
+    status, topic = topic_service.get_topic_for_user(topic_id, user["id"])
+    if status == "not_found":
         abort(404)
+    if status == "forbidden":
+        abort(403)
 
     name = request.form.get("topic_name", "").strip()
-    if not name or len(name) > 128:
-        abort(400)
 
-    result = update_topic(topic_id, user["id"], name)
+    result = topic_service.update_topic(topic_id, user["id"], name)
     if result == "forbidden":
         abort(403)
+    if result == "invalid":
+        abort(400)
 
     return redirect(url_for("main.topics", module_id=topic["module_id"]))
 
@@ -83,9 +85,11 @@ def edit_topic_route(topic_id):
 @login_required
 def topic_threads(topic_id):
     user = current_user()
-    topic = get_topic(topic_id)
-    if topic is None:
+    status, topic = topic_service.get_topic_for_user(topic_id, user["id"])
+    if status == "not_found":
         abort(404)
+    if status == "forbidden":
+        abort(403)
 
     search = request.args.get("q", "").strip()
     filter_by = request.args.get("filter", "all")
@@ -97,7 +101,7 @@ def topic_threads(topic_id):
     if sort_by not in allowed_sorts:
         sort_by = "newest"
 
-    threads = get_threads(
+    threads = thread_service.get_threads(
         topic_id=topic_id,
         search=search or None,
         filter_by=filter_by,
@@ -119,16 +123,15 @@ def topic_threads(topic_id):
 @login_required
 def create_thread_route(topic_id):
     user = current_user()
-    topic = get_topic(topic_id)
-    if topic is None:
-        abort(404)
-
     title = request.form.get("thread_title", "").strip()
     body = request.form.get("thread_body", "").strip()
-    if not title or len(title) > 128:
-        abort(400)
-    if not body or len(body) > 2048:
+
+    thread_id = thread_service.create_thread(topic_id, user["id"], title, body)
+    if thread_id == "not_found":
+        abort(404)
+    if thread_id == "forbidden":
+        abort(403)
+    if thread_id == "invalid":
         abort(400)
 
-    thread_id = create_thread(topic_id, user["id"], title, body)
     return redirect(url_for("main.thread", thread_id=thread_id))

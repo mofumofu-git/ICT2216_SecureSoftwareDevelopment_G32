@@ -1,30 +1,6 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}Users{% endblock %}
-
-{% macro user_table(users, csrf_token) %}
-<table class="data-table">
-    <thead>
-        <tr><th>Name</th><th>Email</th><th>Action</th></tr>
-    </thead>
-    <tbody>
-        {% for user in users %}
-        <tr>
-            <td>{{ user.user_name }}</td>
-            <td>{{ user.user_email }}</td>
-            <td>
-                <form method="post" action="{{ url_for('main.users') }}" onsubmit="return confirm('Delete {{ user.user_name }}? This also removes all their threads and comments.')">
-                    <input type="hidden" name="action" value="delete">
-                    <input type="hidden" name="user_id" value="{{ user.user_id }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                    <button type="submit" class="btn-danger-sm">Delete</button>
-                </form>
-            </td>
-        </tr>
-        {% endfor %}
-    </tbody>
-</table>
-{% endmacro %}
 
 {% block content %}
 <main class="page-main">
@@ -35,12 +11,12 @@
         {% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
 
         <div class="card" style="margin-bottom:2rem;">
-            <h2>Add User</h2>
+            <h2>Create User Account</h2>
             <form method="post" action="{{ url_for('main.users') }}">
+                {{ csrf_field() }}
                 <input type="hidden" name="action" value="create">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:0 1.25rem;">
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 1.25rem;">
                     <div class="form-group">
                         <label for="user_name">Display Name</label>
                         <input type="text" id="user_name" name="user_name" maxlength="64" required>
@@ -53,32 +29,85 @@
                         <label for="password">Password</label>
                         <input type="password" id="password" name="password" minlength="8" required>
                     </div>
-                    <div class="form-group">
-                        <label for="role">Role</label>
-                        <select id="role" name="role">
-                            <option value="0">Student</option>
-                            <option value="1">Moderator</option>
-                        </select>
-                    </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary btn-sm">Add User</button>
+                <button type="submit" class="btn btn-primary btn-sm">Create User</button>
             </form>
         </div>
 
-        <h2>Moderators ({{ moderators|length }})</h2>
-        {% if moderators %}
-            {{ user_table(moderators, csrf_token) }}
-        {% else %}
-            <p class="muted">No moderator accounts yet.</p>
-        {% endif %}
-
-        <h2 style="margin-top:2rem;">Students ({{ students|length }})</h2>
-        {% if students %}
-            {{ user_table(students, csrf_token) }}
-        {% else %}
-            <p class="muted">No student accounts yet.</p>
-        {% endif %}
+        <div class="card">
+            <h2>Manage User Roles</h2>
+            {% if users %}
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Current Role</th>
+                        <th>Status</th>
+                        <th>Role Action</th>
+                        <th>Account Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users %}
+                    <tr>
+                        <td>{{ user.user_name }}</td>
+                        <td>{{ user.user_email }}</td>
+                        <td>
+                            {% if user.is_moderator %}
+                                <span class="role-badge role-moderator">Moderator</span>
+                            {% else %}
+                                <span class="role-badge role-student">User</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="role-badge {% if user.account_status == 'disabled' %}role-student{% else %}role-moderator{% endif %}">
+                                {{ user.account_status|title }}
+                            </span>
+                        </td>
+                        <td>
+                            <form method="post" action="{{ url_for('main.users') }}">
+                                {{ csrf_field() }}
+                                <input type="hidden" name="action" value="set_role">
+                                <input type="hidden" name="user_id" value="{{ user.user_id }}">
+                                {% if user.is_moderator %}
+                                    <input type="hidden" name="is_moderator" value="0">
+                                    <button type="submit" class="btn-action btn-sm">Remove Moderator</button>
+                                {% else %}
+                                    <input type="hidden" name="is_moderator" value="1">
+                                    <button type="submit" class="btn-action btn-sm">Make Moderator</button>
+                                {% endif %}
+                            </form>
+                        </td>
+                        <td>
+                            <form method="post" action="{{ url_for('main.users') }}">
+                                {{ csrf_field() }}
+                                <input type="hidden" name="action" value="set_status">
+                                <input type="hidden" name="user_id" value="{{ user.user_id }}">
+                                {% if user.account_status == "disabled" %}
+                                    <input type="hidden" name="account_status" value="active">
+                                    <button type="submit" class="btn-action btn-sm">Enable</button>
+                                {% else %}
+                                    <input type="hidden" name="account_status" value="disabled">
+                                    <button type="submit" class="btn-action btn-sm">Disable</button>
+                                {% endif %}
+                            </form>
+                            <form method="post" action="{{ url_for('main.users') }}" onsubmit="return confirm('Delete {{ user.user_name }}? This also removes all their threads and comments.')">
+                                {{ csrf_field() }}
+                                <input type="hidden" name="action" value="delete">
+                                <input type="hidden" name="user_id" value="{{ user.user_id }}">
+                                <button type="submit" class="btn-danger-sm">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+                <p class="muted">No user accounts yet.</p>
+            {% endif %}
+        </div>
     </div>
 </main>
 {% endblock %}

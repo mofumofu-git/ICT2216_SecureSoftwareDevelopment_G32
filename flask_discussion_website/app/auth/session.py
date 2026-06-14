@@ -2,7 +2,10 @@ from functools import wraps
 
 from flask import redirect, session, url_for
 
-from ..db import fetch_one
+from ..dao.user_repository import UserRepository
+
+
+user_repository = UserRepository()
 
 
 def current_user():
@@ -10,10 +13,10 @@ def current_user():
     if not user_id:
         return None
 
-    latest = fetch_one(
-        "SELECT points_count FROM users WHERE user_id = %s",
-        (user_id,),
-    )
+    latest = user_repository.find_session_status_by_id(user_id)
+    if latest is None or latest["account_status"] != "active":
+        session.clear()
+        return None
 
     return {
         "id": user_id,

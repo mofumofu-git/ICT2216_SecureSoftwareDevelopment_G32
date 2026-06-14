@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}Moderator Reports{% endblock %}
 
@@ -38,18 +38,25 @@
                     <div class="moderation-actions">
                         {% if report.is_thread %}
                         <form method="post" action="{{ url_for('main.moderator_delete_thread', report_id=report.report_id) }}" onsubmit="return confirm('Delete this thread and its comments?')">
+                            {{ csrf_field() }}
                             <button type="submit" class="btn btn-danger btn-sm">Delete Thread</button>
                         </form>
                         {% else %}
                         {% if report.can_hide_comment %}
                         <form method="post" action="{{ url_for('main.moderator_hide_comment', report_id=report.report_id) }}">
+                            {{ csrf_field() }}
                             <button type="submit" class="btn btn-secondary btn-sm">Hide Comment</button>
                         </form>
                         {% endif %}
                         <form method="post" action="{{ url_for('main.moderator_delete_comment', report_id=report.report_id) }}" onsubmit="return confirm('Permanently delete this comment?')">
+                            {{ csrf_field() }}
                             <button type="submit" class="btn btn-danger btn-sm">Delete Comment</button>
                         </form>
                         {% endif %}
+                        <form method="post" action="{{ url_for('main.moderator_dismiss_report', report_id=report.report_id) }}">
+                            {{ csrf_field() }}
+                            <button type="submit" class="btn btn-secondary btn-sm">Dismiss Report</button>
+                        </form>
                     </div>
                 </article>
                     {% endfor %}

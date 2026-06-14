@@ -1,173 +1,139 @@
-from ..db import execute, fetch_all, fetch_one, get_db
-from .modules import is_module_moderator
+from ..dao.comment_repository import CommentRepository
+from ..dao.thread_repository import ThreadRepository
+from ..dao.user_repository import UserRepository
+from ..models import Comment
+from .modules import module_service
 
 
-def get_comments(thread_id, viewer_id=None):
-    rows = fetch_all(
-        """
-        SELECT c.comment_id AS id, c.thread_id, c.user_id, c.parent_comment_id AS reply_comment_id,
-               c.comment_contents AS body, c.created_at, c.is_deleted,
-               (SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = c.comment_id) AS likes_count,
-               0 AS dislikes_count,
-               u.user_name AS author,
-               u.is_moderator, u.enrolled_program, u.cohort,
-               CASE WHEN cl.user_id IS NOT NULL THEN 1 ELSE 0 END AS user_vote,
-               CASE WHEN cr.report_id IS NOT NULL THEN 1 ELSE 0 END AS user_has_reported
-        FROM comments c
-        JOIN users u ON c.user_id = u.user_id
-        LEFT JOIN comment_likes cl
-          ON cl.comment_id = c.comment_id
-         AND cl.user_id = %s
-        LEFT JOIN comment_reports cr
-          ON cr.comment_id = c.comment_id
-         AND cr.user_id = %s
-         AND cr.status = 'pending'
-        WHERE c.thread_id = %s
-        ORDER BY c.comment_id ASC
-        """,
-        (viewer_id or 0, viewer_id or 0, thread_id),
-    )
+class CommentService:
+    def __init__(self, comment_repository=None, thread_repository=None, user_repository=None):
+        self.comment_repository = comment_repository or CommentRepository()
+        self.thread_repository = thread_repository or ThreadRepository()
+        self.user_repository = user_repository or UserRepository()
 
-    for row in rows:
-        row["children"] = []
-        if row["is_deleted"]:
-            row["author"] = "[deleted]"
-            row["body"] = "[this comment has been deleted]"
-        row["author_initial"] = _initial(row["author"])
-        row["comment_class"] = "comment comment-deleted" if row["is_deleted"] else "comment"
-        row["avatar_class"] = "thread-avatar thread-avatar--deleted" if row["is_deleted"] else "thread-avatar"
-        row["author_class"] = "comment-author comment-author--deleted" if row["is_deleted"] else "comment-author"
-        row["body_class"] = "comment-body comment-body--deleted" if row["is_deleted"] else "comment-body"
+    def get_comments(self, thread_id, viewer_id=None):
+        rows = self.comment_repository.find_by_thread(thread_id, viewer_id)
+        for row in rows:
+            row["children"] = []
+            if row["is_deleted"]:
+                row["author"] = "[deleted]"
+                row["body"] = "This comment has been removed"
+            row["author_initial"] = self._initial(row["author"])
+            row["comment_class"] = "comment comment-deleted" if row["is_deleted"] else "comment"
+            row["avatar_class"] = "thread-avatar thread-avatar--deleted" if row["is_deleted"] else "thread-avatar"
+            row["author_class"] = "comment-author comment-author--deleted" if row["is_deleted"] else "comment-author"
+            row["body_class"] = "comment-body comment-body--deleted" if row["is_deleted"] else "comment-body"
 
-    by_id = {int(row["id"]): row for row in rows}
-    roots = []
+        by_id = {int(row["id"]): row for row in rows}
+        roots = []
+        for row in rows:
+            parent_id = int(row["reply_comment_id"] or 0)
+            parent = by_id.get(parent_id)
+            if parent is None:
+                roots.append(row)
+            else:
+                parent["children"].append(row)
+        return roots, len(rows)
 
-    for row in rows:
-        parent_id = int(row["reply_comment_id"] or 0)
-        parent = by_id.get(parent_id)
-        if parent is None:
-            roots.append(row)
-        else:
-            parent["children"].append(row)
+    def has_best_answer(self, comments):
+        for comment in comments:
+            if comment["is_best_answer"]:
+                return True
+            if self.has_best_answer(comment["children"]):
+                return True
+        return False
 
-    return roots, len(rows)
+    def create_comment(self, thread_id, user_id, body, reply_to_id=0):
+        thread = self.thread_repository.find_by_id(thread_id)
+        if thread is None:
+            return "not_found"
+        if not module_service.user_has_module_access(int(thread["module_id"]), user_id):
+            return "forbidden"
+        if not body or len(body) > 2048:
+            return "invalid"
+        if reply_to_id and not self.comment_belongs_to_thread(reply_to_id, thread_id):
+            return "invalid"
 
+        comment = Comment(
+            thread_id=thread_id,
+            user_id=user_id,
+            body=body,
+            reply_comment_id=reply_to_id or None,
+        )
+        comment_id = self.comment_repository.insert(comment)
+        self.user_repository.add_points(user_id, 1)
+        return comment_id
 
-def _initial(value):
-    return (value or "U").strip()[:1].upper() or "U"
+    def comment_belongs_to_thread(self, comment_id, thread_id):
+        return self.comment_repository.belongs_to_thread(comment_id, thread_id)
 
+    def get_comment_context(self, comment_id):
+        return self.comment_repository.find_context(comment_id)
 
-def create_comment(thread_id, user_id, body, reply_to_id=0):
-    parent_id = reply_to_id or None
-    return execute(
-        """
-        INSERT INTO comments (thread_id, user_id, comment_contents, parent_comment_id)
-        VALUES (%s, %s, %s, %s)
-        """,
-        (thread_id, user_id, body, parent_id),
-    )
+    def hide_comment(self, comment_id, moderator_id):
+        context = self.get_comment_context(comment_id)
+        if context is None:
+            return "not_found"
+        if not module_service.user_has_module_access(int(context["module_id"]), moderator_id):
+            return "forbidden"
+        if not module_service.is_module_moderator(int(context["module_id"]), moderator_id):
+            return "forbidden"
+        self.comment_repository.hide(comment_id)
+        return "hidden"
 
+    def update_comment(self, comment_id, user_id, body):
+        context = self.get_comment_context(comment_id)
+        if context is None:
+            return "not_found"
+        if not module_service.user_has_module_access(int(context["module_id"]), user_id):
+            return "forbidden"
+        if not body or len(body) > 2048:
+            return "invalid"
+        if int(context["user_id"]) != int(user_id) or int(context["is_deleted"]) == 1:
+            return "forbidden"
+        comment = Comment(id=comment_id, body=body)
+        self.comment_repository.update(comment)
+        return "updated"
 
-def comment_belongs_to_thread(comment_id, thread_id):
-    row = fetch_one(
-        """
-        SELECT 1
-        FROM comments
-        WHERE comment_id = %s AND thread_id = %s
-        LIMIT 1
-        """,
-        (comment_id, thread_id),
-    )
-    return row is not None
-
-
-def get_comment_context(comment_id):
-    return fetch_one(
-        """
-        SELECT c.comment_id, c.thread_id, c.user_id, c.is_deleted, top.module_id
-        FROM comments c
-        JOIN threads th ON th.thread_id = c.thread_id
-        JOIN topics top ON top.topic_id = th.topic_id
-        WHERE c.comment_id = %s
-        """,
-        (comment_id,),
-    )
-
-
-def hide_comment(comment_id, moderator_id):
-    context = get_comment_context(comment_id)
-    if context is None:
-        return "not_found"
-    if not is_module_moderator(int(context["module_id"]), moderator_id):
-        return "forbidden"
-
-    execute(
-        """
-        UPDATE comments
-        SET is_deleted = 1
-        WHERE comment_id = %s
-        """,
-        (comment_id,),
-    )
-    execute(
-        "DELETE FROM thread_best_answers WHERE comment_id = %s",
-        (comment_id,),
-    )
-    return "hidden"
-
-
-def update_comment(comment_id, user_id, body):
-    context = get_comment_context(comment_id)
-    if context is None:
-        return "not_found"
-    if int(context["user_id"]) != int(user_id) or int(context["is_deleted"]) == 1:
-        return "forbidden"
-
-    execute(
-        "UPDATE comments SET comment_contents = %s WHERE comment_id = %s",
-        (body, comment_id),
-    )
-    return "updated"
-
-
-def delete_comment(comment_id, actor_id):
-    context = get_comment_context(comment_id)
-    if context is None:
-        return "not_found"
-    is_owner = int(context["user_id"]) == int(actor_id)
-    is_moderator = is_module_moderator(int(context["module_id"]), actor_id)
-    if not is_owner and not is_moderator:
-        return "forbidden"
-
-    db = get_db()
-    try:
-        with db.cursor() as cursor:
-            cursor.execute(
-                "DELETE FROM comment_likes WHERE comment_id = %s",
-                (comment_id,),
-            )
-            cursor.execute(
-                "DELETE FROM thread_best_answers WHERE comment_id = %s",
-                (comment_id,),
-            )
-            cursor.execute(
-                """
-                UPDATE comment_reports
-                SET status = 'action_taken',
-                    reviewed_by = %s,
-                    reviewed_at = CURRENT_TIMESTAMP,
-                    moderation_action = 'deleted'
-                WHERE comment_id = %s
-                  AND status = 'pending'
-                """,
-                (actor_id, comment_id),
-            )
-            cursor.execute(
-                "UPDATE comments SET is_deleted = 1 WHERE comment_id = %s",
-                (comment_id,),
-            )
-        db.commit()
+    def delete_comment(self, comment_id, actor_id):
+        context = self.get_comment_context(comment_id)
+        if context is None:
+            return "not_found"
+        if not module_service.user_has_module_access(int(context["module_id"]), actor_id):
+            return "forbidden"
+        is_owner = int(context["user_id"]) == int(actor_id)
+        is_moderator = module_service.is_module_moderator(int(context["module_id"]), actor_id)
+        if not is_owner and not is_moderator:
+            return "forbidden"
+        self.comment_repository.delete_with_reports(comment_id, actor_id)
         return "deleted"
-    except Exception:
-        db.rollback()
-        raise
+
+    def select_best_answer(self, thread_id, comment_id, actor_id):
+        thread = self.thread_repository.find_by_id(thread_id)
+        if thread is None:
+            return "not_found"
+        if not module_service.user_has_module_access(int(thread["module_id"]), actor_id):
+            return "forbidden"
+        if int(thread["author_id"]) != int(actor_id):
+            return "forbidden"
+
+        context = self.get_comment_context(comment_id)
+        if context is None or int(context["thread_id"]) != int(thread_id) or context["is_deleted"]:
+            return "not_found"
+
+        current_best = self.comment_repository.find_best_answer_for_thread(thread_id)
+        if current_best is not None:
+            return "already_selected"
+        self.comment_repository.select_best_answer(
+            thread_id,
+            comment_id,
+            actor_id,
+            context["user_id"],
+        )
+        return "selected"
+
+    def _initial(self, value):
+        return (value or "U").strip()[:1].upper() or "U"
+
+
+comment_service = CommentService()

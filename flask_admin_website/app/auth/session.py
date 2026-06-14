@@ -1,7 +1,6 @@
 from functools import wraps
-import secrets
 
-from flask import abort, redirect, request, session, url_for
+from flask import redirect, session, url_for
 
 
 def current_admin():
@@ -23,15 +22,3 @@ def login_required(view):
         return view(*args, **kwargs)
 
     return wrapped_view
-
-
-def csrf_token():
-    if "csrf_token" not in session:
-        session["csrf_token"] = secrets.token_hex(32)
-    return session["csrf_token"]
-
-
-def verify_csrf():
-    submitted = request.form.get("csrf_token", "")
-    if not secrets.compare_digest(csrf_token(), submitted):
-        abort(403)

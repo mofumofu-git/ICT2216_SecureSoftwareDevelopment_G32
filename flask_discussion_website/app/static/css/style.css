@@ -462,6 +462,28 @@ a:hover {
     grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: #fff;
+}
+
+.data-table th,
+.data-table td {
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+}
+
+.data-table th {
+    background: #f4f7f6;
+    color: var(--color-heading);
+    font-weight: 700;
+}
+
 .stat-card-lite {
     align-items: center;
     display: flex;
@@ -643,6 +665,18 @@ a:hover {
     background: #edf3ef;
     border-color: var(--color-primary);
     color: var(--color-primary);
+}
+
+.vote-btn.best-answer-btn {
+    background: #f2efe7;
+    border-color: #d8c8a5;
+    color: #6f5832;
+}
+
+.vote-btn.best-answer-btn:hover {
+    background: #ebe3d1;
+    border-color: var(--color-accent);
+    color: var(--color-accent);
 }
 
 .vote-btn.disabled {

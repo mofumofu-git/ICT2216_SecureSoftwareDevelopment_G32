@@ -1,58 +1,59 @@
-from ..db import execute, fetch_one
+from ..dao.user_repository import UserRepository
+from ..models import User
+from ..security import hash_password, verify_password
 
 
-def get_user_account(user_id):
-    return fetch_one(
-        """
-        SELECT user_id, user_email, user_password_hash AS user_password,
-               user_name, is_moderator,
-               points_count, enrolled_program, cohort
-        FROM users
-        WHERE user_id = %s
-        """,
-        (user_id,),
-    )
+class AccountService:
+    def __init__(self, user_repository=None):
+        self.user_repository = user_repository or UserRepository()
+
+    def get_user_account(self, user_id):
+        return self.user_repository.find_account_by_id(user_id)
+
+    def get_user_contribution_summary(self, user_id):
+        summary = self.user_repository.get_contribution_summary(user_id)
+        if summary is None:
+            return {}
+        summary["thread_creation_points"] = int(summary["thread_count"]) * 1
+        summary["comment_creation_points"] = int(summary["comment_count"]) * 1
+        summary["like_points"] = int(summary["thread_likes"]) + int(summary["comment_likes"])
+        summary["best_answer_points"] = int(summary["best_answer_count"]) * 50
+        summary["calculated_points"] = (
+            summary["thread_creation_points"]
+            + summary["comment_creation_points"]
+            + summary["like_points"]
+            + summary["best_answer_points"]
+        )
+        return summary
+
+    def update_user_profile(self, user_id, name, email, enrolled_program, cohort):
+        user = self.get_user_account(user_id)
+        if user is None:
+            raise ValueError("Account not found.")
+        user.user_name = name
+        user.user_email = email
+        user.enrolled_program = enrolled_program
+        user.cohort = cohort
+        return self.user_repository.update_profile(user)
+
+    def update_user_password(self, user_id, password):
+        user = User(user_id=user_id, user_password=hash_password(password))
+        return self.user_repository.update_password(user)
+
+    def change_user_password(self, user_id, current_password, new_password, confirm_password):
+        if not current_password or not new_password or not confirm_password:
+            raise ValueError("Please complete all password fields.")
+        account = self.get_user_account(user_id)
+        if account is None:
+            raise ValueError("Account not found.")
+        if not verify_password(account["user_password"], current_password):
+            raise ValueError("Current password is incorrect.")
+        if len(new_password) > 64:
+            raise ValueError("Password must be 64 characters or fewer.")
+        if new_password != confirm_password:
+            raise ValueError("New passwords do not match.")
+        self.update_user_password(user_id, new_password)
+        return self.get_user_account(user_id)
 
 
-def get_user_contribution_summary(user_id):
-    return fetch_one(
-        """
-        SELECT
-            (SELECT COUNT(*) FROM threads WHERE user_id = %s AND is_deleted = 0) AS thread_count,
-            (SELECT COUNT(*) FROM comments WHERE user_id = %s) AS comment_count,
-            (
-                SELECT COUNT(*)
-                FROM thread_likes tl
-                JOIN threads th ON th.thread_id = tl.thread_id
-                WHERE th.user_id = %s
-            ) AS thread_likes,
-            (
-                SELECT COUNT(*)
-                FROM comment_likes cl
-                JOIN comments c ON c.comment_id = cl.comment_id
-                WHERE c.user_id = %s
-            ) AS comment_likes
-        """,
-        (user_id, user_id, user_id, user_id),
-    )
-
-
-def update_user_profile(user_id, name, email, enrolled_program, cohort):
-    return execute(
-        """
-        UPDATE users
-        SET user_name = %s,
-            user_email = %s,
-            enrolled_program = %s,
-            cohort = %s
-        WHERE user_id = %s
-        """,
-        (name, email, enrolled_program, cohort, user_id),
-    )
-
-
-def update_user_password(user_id, password):
-    return execute(
-        "UPDATE users SET user_password_hash = %s WHERE user_id = %s",
-        (password, user_id),
-    )
+account_service = AccountService()

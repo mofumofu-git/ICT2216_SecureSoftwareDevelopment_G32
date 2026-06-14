@@ -1,12 +1,19 @@
-from ..dao import admin_repository
+from ..dao.admin_repository import AdminRepository
+from ..security import verify_password
 
 
-def authenticate_admin(email, password):
-    if not email or not password:
-        raise ValueError("Please enter your email and password.")
+class AuthService:
+    def __init__(self, admin_repository=None):
+        self.admin_repository = admin_repository or AdminRepository()
 
-    admin = admin_repository.find_by_email(email)
-    if admin is None or admin.admin_password != password:
-        raise ValueError("Invalid email or password.")
+    def authenticate_admin(self, email, password):
+        if not email or not password:
+            raise ValueError("Please enter your email and password.")
 
-    return admin
+        admin = self.admin_repository.find_by_email(email)
+        if admin is None or not verify_password(admin.admin_password, password):
+            raise ValueError("Invalid email or password.")
+
+        return admin
+
+auth_service = AuthService()

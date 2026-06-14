@@ -46,6 +46,8 @@ DROP TABLE IF EXISTS `thread_best_answers`;
 DROP TABLE IF EXISTS `comment_likes`;
 DROP TABLE IF EXISTS `thread_likes`;
 DROP TABLE IF EXISTS `comments`;
+DROP TABLE IF EXISTS `password_reset_tokens`;
+DROP TABLE IF EXISTS `user_module`;
 DROP TABLE IF EXISTS `module_moderator`;
 DROP TABLE IF EXISTS `threads`;
 DROP TABLE IF EXISTS `topics`;
@@ -95,6 +97,26 @@ CREATE TABLE `modules` (
     PRIMARY KEY (`module_id`),
 
     UNIQUE KEY `modules_code_unique` (`module_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- -------------------------------------------------------------
+-- user_module
+-- -------------------------------------------------------------
+CREATE TABLE `user_module` (
+    `module_id` INT UNSIGNED NOT NULL,
+    `user_id`   INT UNSIGNED NOT NULL,
+
+    PRIMARY KEY (`module_id`, `user_id`),
+
+    CONSTRAINT `fk_user_module_module`
+        FOREIGN KEY (`module_id`) REFERENCES `modules` (`module_id`)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+
+    CONSTRAINT `fk_user_module_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- -------------------------------------------------------------
@@ -199,6 +221,27 @@ CREATE TABLE `comments` (
     CONSTRAINT `fk_comments_parent_comment`
         FOREIGN KEY (`parent_comment_id`) REFERENCES `comments` (`comment_id`)
         ON DELETE SET NULL
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- -------------------------------------------------------------
+-- password_reset_tokens
+-- -------------------------------------------------------------
+CREATE TABLE `password_reset_tokens` (
+    `token_id`   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id`    INT UNSIGNED NOT NULL,
+    `token_hash` CHAR(64) NOT NULL,
+    `expires_at` DATETIME NOT NULL,
+    `used_at`    DATETIME NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (`token_id`),
+    UNIQUE KEY `password_reset_tokens_hash_unique` (`token_hash`),
+    KEY `password_reset_tokens_user_idx` (`user_id`),
+
+    CONSTRAINT `fk_password_reset_tokens_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`)
+        ON DELETE CASCADE
         ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 

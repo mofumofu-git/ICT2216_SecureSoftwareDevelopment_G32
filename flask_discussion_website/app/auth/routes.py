@@ -1,7 +1,10 @@
+import time
+
 from flask import Blueprint, redirect, render_template, request, session, url_for
 
-from .services import create_user, get_user_by_email
+from .services import auth_service
 from .session import current_user
+from ..security_controls import LAST_ACTIVITY_KEY, rate_limiter
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -15,74 +18,82 @@ def login():
     if request.method == "POST":
         email = request.form.get("email", "").strip()
         password = request.form.get("password", "")
+        limit_key = f"discussion-login:{request.remote_addr}:{email.lower()}"
+        if rate_limiter.is_limited(limit_key, limit=5, window_seconds=15 * 60):
+            error = "Too many failed login attempts. Please try again later."
+            return render_template("login.html", error=error), 429
 
-        if not email or not password:
-            error = "Please enter your email and password."
-        else:
-            user = get_user_by_email(email)
-
-            if user is None or user["user_password"] != password:
-                error = "Invalid email or password."
-            else:
-                session.clear()
-                session["user_id"] = int(user["user_id"])
-                session["email"] = user["user_email"]
-                session["display_name"] = user["user_name"]
-                session["initial"] = user["user_name"].strip()[:1].upper() or "U"
-                session["is_moderator"] = int(user["is_moderator"]) == 1
-                session["role"] = "moderator" if session["is_moderator"] else "student"
-                session["points_count"] = int(user["points_count"])
-                return redirect(url_for("main.modules"))
+        try:
+            user = auth_service.authenticate_user(email, password)
+            session.clear()
+            session.permanent = True
+            session["user_id"] = int(user["user_id"])
+            session["email"] = user["user_email"]
+            session["display_name"] = user["user_name"]
+            session["initial"] = user["user_name"].strip()[:1].upper() or "U"
+            session["is_moderator"] = int(user["is_moderator"]) == 1
+            session["role"] = "moderator" if session["is_moderator"] else "student"
+            session["points_count"] = int(user["points_count"])
+            session[LAST_ACTIVITY_KEY] = int(time.time())
+            rate_limiter.clear(limit_key)
+            return redirect(url_for("main.modules"))
+        except ValueError as exc:
+            rate_limiter.record(limit_key)
+            error = str(exc)
 
     return render_template("login.html", error=error)
-
-
-@auth_bp.route("/register", methods=("GET", "POST"))
-def register():
-    if current_user() is not None:
-        return redirect(url_for("main.modules"))
-
-    error = ""
-    if request.method == "POST":
-        name = request.form.get("name", "").strip()
-        email = request.form.get("email", "").strip()
-        password = request.form.get("password", "")
-        confirm_password = request.form.get("confirm_password", "")
-        enrolled_program = request.form.get("enrolled_program", "").strip() or "PROGRAM_PLACEHOLDER"
-        cohort = request.form.get("cohort", "").strip() or "COHORT_PLACEHOLDER"
-
-        if not name or not email or not password or not confirm_password:
-            error = "Please complete all required fields."
-        elif len(name) > 64:
-            error = "Name must be 64 characters or fewer."
-        elif len(email) > 40:
-            error = "Email must be 40 characters or fewer."
-        elif len(password) > 64:
-            error = "Password must be 64 characters or fewer."
-        elif password != confirm_password:
-            error = "Passwords do not match."
-        elif len(enrolled_program) > 64:
-            error = "Program must be 64 characters or fewer."
-        elif len(cohort) > 32:
-            error = "Cohort must be 32 characters or fewer."
-        elif get_user_by_email(email) is not None:
-            error = "An account with that email already exists."
-        else:
-            user_id = create_user(email, password, name, enrolled_program, cohort)
-            session.clear()
-            session["user_id"] = int(user_id)
-            session["email"] = email
-            session["display_name"] = name
-            session["initial"] = name[:1].upper() or "U"
-            session["is_moderator"] = False
-            session["role"] = "student"
-            session["points_count"] = 0
-            return redirect(url_for("main.modules"))
-
-    return render_template("register.html", error=error)
 
 
 @auth_bp.route("/logout")
 def logout():
     session.clear()
     return redirect(url_for("auth.login"))
+
+
+@auth_bp.route("/forgot-password", methods=("GET", "POST"))
+def forgot_password():
+    if current_user() is not None:
+        return redirect(url_for("main.modules"))
+
+    error = ""
+    success = ""
+    reset_url = ""
+    if request.method == "POST":
+        email = request.form.get("email", "").strip()
+        limit_key = f"discussion-reset-request:{request.remote_addr}:{email.lower()}"
+        if rate_limiter.is_limited(limit_key, limit=3, window_seconds=60 * 60):
+            error = "Too many password reset requests. Please try again later."
+            return render_template("forgot_password.html", error=error, success=success, reset_url=reset_url), 429
+        if not email:
+            error = "Please enter your email."
+        else:
+            rate_limiter.record(limit_key)
+            reset_url = auth_service.create_password_reset(email, request.host_url)
+            success = "If that email is registered, a reset link has been sent."
+
+    return render_template("forgot_password.html", error=error, success=success, reset_url=reset_url)
+
+
+@auth_bp.route("/reset-password/<token>", methods=("GET", "POST"))
+def reset_password(token):
+    if current_user() is not None:
+        return redirect(url_for("main.modules"))
+
+    error = ""
+    success = ""
+    if request.method == "POST":
+        limit_key = f"discussion-reset-submit:{request.remote_addr}:{token}"
+        if rate_limiter.is_limited(limit_key, limit=5, window_seconds=60 * 60):
+            error = "Too many reset attempts. Please request a new reset link later."
+            return render_template("reset_password.html", error=error, success=success, token=token), 429
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+        try:
+            auth_service.reset_password(token, password, confirm_password)
+            rate_limiter.clear(limit_key)
+            success = "Password reset. You can now log in."
+        except ValueError as exc:
+            rate_limiter.record(limit_key)
+            error = str(exc)
+
+    return render_template("reset_password.html", error=error, success=success, token=token)

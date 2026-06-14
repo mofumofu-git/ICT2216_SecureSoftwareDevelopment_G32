@@ -1,55 +1,77 @@
-from flask import current_app, g
+import os
+
 import pymysql
+from flask import g
 from pymysql.cursors import DictCursor
 
 
-def _connect(database):
-    return pymysql.connect(
-        host=current_app.config["DB_HOST"],
-        port=current_app.config["DB_PORT"],
-        user=current_app.config["DB_USER"],
-        password=current_app.config["DB_PASS"],
-        database=database,
-        charset="utf8mb4",
-        cursorclass=DictCursor,
-        autocommit=False,
-    )
+class DatabaseHelper:
+    def _connect(self, database):
+        return pymysql.connect(
+            host=os.environ.get("DB_HOST", "db"),
+            port=int(os.environ.get("DB_PORT", "3306")),
+            user=os.environ.get("DB_USER", "root"),
+            password=os.environ.get("DB_PASS", ""),
+            database=database,
+            cursorclass=DictCursor,
+            autocommit=False,
+        )
+
+    def get_admin_db(self):
+        if "admin_db" not in g:
+            g.admin_db = self._connect(os.environ.get("ADMIN_DB_NAME", "admin"))
+        return g.admin_db
+
+    def get_site_db(self):
+        if "site_db" not in g:
+            g.site_db = self._connect(os.environ.get("SITE_DB_NAME", "website"))
+        return g.site_db
+
+    def close_db(self, error=None):
+        for key in ("admin_db", "site_db"):
+            db = g.pop(key, None)
+            if db is not None:
+                db.close()
+
+    def fetch_one(self, db, sql, params=None):
+        with db.cursor() as cursor:
+            cursor.execute(sql, params or ())
+            return cursor.fetchone()
+
+    def fetch_all(self, db, sql, params=None):
+        with db.cursor() as cursor:
+            cursor.execute(sql, params or ())
+            return cursor.fetchall()
+
+    def execute(self, db, sql, params=None):
+        with db.cursor() as cursor:
+            cursor.execute(sql, params or ())
+            db.commit()
+            return cursor.lastrowid
+
+
+db_helper = DatabaseHelper()
 
 
 def get_admin_db():
-    if "admin_db" not in g:
-        g.admin_db = _connect(current_app.config["ADMIN_DB_NAME"])
-    return g.admin_db
+    return db_helper.get_admin_db()
 
 
 def get_site_db():
-    if "site_db" not in g:
-        g.site_db = _connect(current_app.config["SITE_DB_NAME"])
-    return g.site_db
+    return db_helper.get_site_db()
 
 
 def close_db(error=None):
-    for key in ("admin_db", "site_db"):
-        db = g.pop(key, None)
-        if db is not None:
-            db.close()
+    return db_helper.close_db(error)
 
 
 def fetch_one(db, sql, params=None):
-    with db.cursor() as cursor:
-        cursor.execute(sql, params or ())
-        return cursor.fetchone()
+    return db_helper.fetch_one(db, sql, params)
 
 
 def fetch_all(db, sql, params=None):
-    with db.cursor() as cursor:
-        cursor.execute(sql, params or ())
-        return cursor.fetchall()
+    return db_helper.fetch_all(db, sql, params)
 
 
 def execute(db, sql, params=None):
-    with db.cursor() as cursor:
-        cursor.execute(sql, params or ())
-        last_id = cursor.lastrowid
-    db.commit()
-    return last_id
+    return db_helper.execute(db, sql, params)

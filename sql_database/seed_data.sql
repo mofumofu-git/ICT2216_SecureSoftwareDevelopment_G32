@@ -13,8 +13,8 @@ USE `admin`;
 INSERT INTO `admins`
 (`admin_id`, `admin_email`, `admin_password_hash`, `admin_name`)
 VALUES
-(1, 'admin@sit.singaporetech.edu.sg', 'REPLACE_WITH_REAL_PASSWORD_HASH', 'Zeta'),
-(2, 'admin', 'admin', 'Admin');
+(1, 'admin@sit.singaporetech.edu.sg', 'scrypt:32768:8:1$O9eqKeIm0SW7QVOd$06e238edf477da446bac039d49e56214a35c820dd78468c34ef695842f1055942e2f942d4c0d94b2755ec00edd67385d77c2b4e7c09ba54c9698e97ea14e7037', 'Zeta'),
+(2, 'admin', 'scrypt:32768:8:1$KX5SVNC5KEUAEdcx$87881edfb77d9cbbb6ee357422e8a9e33279ecc44ad08a7116c1ab8d6775f76c275505aec79a26c1c07225076d06682ff2c94443c872d05eeba00f60e44db32e', 'Admin');
 
 
 -- =============================================================
@@ -29,10 +29,10 @@ USE `website`;
 INSERT INTO `users`
 (`user_id`, `user_email`, `user_password_hash`, `user_name`, `is_moderator`, `points_count`, `enrolled_program`, `cohort`, `account_status`)
 VALUES
-(1, 'user', 'user', 'User', 0, 0, 'Information Security', '2024', 'active'),
-(2, 'mod', 'mod', 'Mod', 1, 0, 'Information Security', '2024', 'active'),
-(3, 'scuba@sit.singaporetech.edu.sg', 'REPLACE_WITH_REAL_PASSWORD_HASH', 'scuba', 1, 0, 'Information Security', '2023', 'active'),
-(4, 'senior@sit.singaporetech.edu.sg', 'REPLACE_WITH_REAL_PASSWORD_HASH', 'Senior Student', 0, 0, 'Information Security', '2022', 'active');
+(1, 'user', 'scrypt:32768:8:1$fIWVrbohuKpkf7Q6$cd68ef7ac49041d3f9da49944a65de91c7623f4d2b4a6fb69b37a4f316242c374cd786d860911e7e8533c48a0408f9252729fb02ec2dc7c3837920e39cb3832f', 'User', 0, 0, 'Information Security', '2024', 'active'),
+(2, 'mod', 'scrypt:32768:8:1$L1OcUW07YP6CB6zv$a9ce3760129abc38e397422ee4a83815ceb45111a4b27073a918bd02a2ed9fe5dfea920e032c6e031424aa4083f9d5c306f85c451afdf592ad5c5f5d007bcb16', 'Mod', 1, 0, 'Information Security', '2024', 'active'),
+(3, 'scuba@sit.singaporetech.edu.sg', 'scrypt:32768:8:1$ZilU1zYH11VmFyoK$a1b72eb0a5ecf69f830d49f5610702cdd42c7b047f79420274d68c54406c6b1c742e746577cd891ab01dacb5cf9178b36cc7377213e8ff2238808c31e379eab8', 'scuba', 1, 0, 'Information Security', '2023', 'active'),
+(4, 'senior@sit.singaporetech.edu.sg', 'scrypt:32768:8:1$jjqhQGwRbcL0bcBx$3523fb2625c23e9cf737b65c56cddda19686a5235067a643d0cd03725b3876c03f6ca46500e5a9141a6a5908c230f4d73ab805e7413910d3e1613cfea3b0664b', 'Senior Student', 0, 0, 'Information Security', '2022', 'active');
 
 -- -------------------------------------------------------------
 -- Seed modules
@@ -43,6 +43,20 @@ VALUES
 (1, 'CS1010', 'Programming Methodology', 'Coursewide discussion space for programming questions, assignments, and revision.'),
 (2, 'ICT2216', 'Secure Software Development', 'Discussion space for secure software concepts, threat modelling, and project deliverables.'),
 (3, 'INF1008', 'Data Structures and Algorithms', 'Discussion space for algorithms, data structures, tutorials, and exam revision.');
+
+-- -------------------------------------------------------------
+-- Seed module access
+-- -------------------------------------------------------------
+INSERT INTO `user_module`
+(`module_id`, `user_id`)
+VALUES
+(1, 1),
+(2, 1),
+(3, 1),
+(1, 2),
+(2, 2),
+(3, 3),
+(2, 4);
 
 -- -------------------------------------------------------------
 -- Seed module moderators

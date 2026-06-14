@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+﻿{% extends "base.html" %}
 
 {% block title %}{{ module.name }} Topics{% endblock %}
 
@@ -74,6 +74,7 @@
                         <button type="button" class="btn btn-secondary btn-sm" onclick="openModal('edit-topic-modal-{{ topic.id }}')">Edit Topic</button>
                         {% endif %}
                         <form method="post" action="{{ url_for('main.delete_topic_route', topic_id=topic.id) }}" onsubmit="return confirm('Delete this topic and all its threads?')">
+                            {{ csrf_field() }}
                             <button type="submit" class="btn btn-danger btn-sm">Delete Topic</button>
                         </form>
                     </div>
@@ -87,6 +88,7 @@
                             <button type="button" class="modal-close" onclick="closeModal('edit-topic-modal-{{ topic.id }}')" aria-label="Close">&times;</button>
                         </div>
                         <form method="post" action="{{ url_for('main.edit_topic_route', topic_id=topic.id) }}">
+                            {{ csrf_field() }}
                             <div class="form-group">
                                 <label for="topic-edit-{{ topic.id }}">Topic Name</label>
                                 <input type="text" id="topic-edit-{{ topic.id }}" name="topic_name" maxlength="128" value="{{ topic.name }}" required>
@@ -113,6 +115,7 @@
             <button type="button" class="modal-close" onclick="closeModal('create-topic-modal')" aria-label="Close">&times;</button>
         </div>
         <form method="post" action="{{ url_for('main.create_topic_route', module_id=module.id) }}">
+            {{ csrf_field() }}
             <div class="form-group">
                 <label for="topic_name">Topic Name</label>
                 <input type="text" id="topic_name" name="topic_name" maxlength="128" required>

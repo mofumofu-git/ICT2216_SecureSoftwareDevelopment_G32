@@ -2,13 +2,7 @@ from flask import render_template, request
 
 from . import main_bp
 from ..auth import login_required
-from ..auth.session import csrf_token, verify_csrf
-from ..services.modules import (
-    create_module,
-    delete_module,
-    get_module_page_data,
-    update_module_moderators,
-)
+from ..services.modules import module_service
 
 
 @main_bp.route("/modules", methods=("GET", "POST"))
@@ -18,46 +12,75 @@ def modules():
     success = ""
 
     if request.method == "POST":
-        verify_csrf()
         action = request.form.get("action", "")
 
         if action == "create":
             name = request.form.get("module_name", "").strip()
             try:
-                create_module(name)
+                module_service.create_module(name)
                 success = f'Module "{name}" created.'
             except ValueError as exc:
                 error = str(exc)
             except Exception as exc:
                 error = f"Could not create module: {exc}"
 
+        elif action == "edit":
+            module_id = _form_int("module_id")
+            code = request.form.get("module_code", "").strip()
+            name = request.form.get("module_name", "").strip()
+            description = request.form.get("module_description", "").strip()
+            try:
+                module_service.update_module(module_id, code, name, description)
+                success = "Module details saved."
+            except ValueError as exc:
+                error = str(exc)
+            except Exception as exc:
+                error = f"Could not update module: {exc}"
+
         elif action == "update_staff":
-            module_id = int(request.form.get("module_id", "0") or 0)
+            module_id = _form_int("module_id")
             moderator_ids = [int(v) for v in request.form.getlist("moderator_ids") if v.isdigit()]
             try:
-                update_module_moderators(module_id, moderator_ids)
+                module_service.update_module_moderators(module_id, moderator_ids)
                 success = "Moderator assignments saved."
             except ValueError as exc:
                 error = str(exc)
             except Exception as exc:
                 error = f"Could not update moderators: {exc}"
 
-        elif action == "delete":
-            module_id = int(request.form.get("module_id", "0") or 0)
+        elif action == "update_access":
+            module_id = _form_int("module_id")
+            user_ids = [int(v) for v in request.form.getlist("user_ids") if v.isdigit()]
             try:
-                delete_module(module_id)
+                module_service.update_module_access_users(module_id, user_ids)
+                success = "Module access saved."
+            except ValueError as exc:
+                error = str(exc)
+            except Exception as exc:
+                error = f"Could not update module access: {exc}"
+
+        elif action == "delete":
+            module_id = _form_int("module_id")
+            try:
+                module_service.delete_module(module_id)
                 success = "Module deleted."
             except ValueError as exc:
                 error = str(exc)
             except Exception as exc:
                 error = f"Could not delete module: {exc}"
 
-    modules, moderator_users = get_module_page_data()
+    modules, moderator_users = module_service.get_module_page_data()
     return render_template(
         "modules.html",
         modules=modules,
         moderator_users=moderator_users,
-        csrf_token=csrf_token(),
         error=error,
         success=success,
     )
+
+
+def _form_int(field_name):
+    try:
+        return int(request.form.get(field_name, "0") or 0)
+    except ValueError:
+        return 0
