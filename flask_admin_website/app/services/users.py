@@ -22,15 +22,21 @@ class UserService:
     def user_email_exists(self, email):
         return self.user_repository.email_exists(email)
 
-    def create_user(self, name, email, password, is_moderator):
-        if not name or not email or not password:
+    def create_user(self, name, email, password, is_moderator, enrolled_program, cohort):
+        if not name or not email or not password or not enrolled_program or not cohort:
             raise ValueError("All fields are required.")
+        if len(name) > 64:
+            raise ValueError("Display name must be 64 characters or fewer.")
         if len(email) > 120:
             raise ValueError("Email must be 120 characters or fewer.")
         if "@" not in email:
             raise ValueError("Please enter a valid email address.")
         if len(password) < 8:
             raise ValueError("Password must be at least 8 characters.")
+        if len(enrolled_program) > 128:
+            raise ValueError("Programme must be 128 characters or fewer.")
+        if len(cohort) > 16:
+            raise ValueError("Cohort must be 16 characters or fewer.")
         if self.user_repository.email_exists(email):
             raise ValueError("A user with that email already exists.")
 
@@ -41,6 +47,8 @@ class UserService:
             user_password_hash=hash_password(password),
             is_moderator=is_moderator,
             account_status="active",
+            enrolled_program=enrolled_program,
+            cohort=cohort,
         )
         return self.user_repository.insert_user(user)
 
@@ -53,6 +61,34 @@ class UserService:
 
         user.is_moderator = bool(is_moderator)
         return self.user_repository.update_moderator_status(user)
+
+    def update_user_details(self, user_id, name, email, enrolled_program, cohort):
+        if user_id <= 0:
+            raise ValueError("Invalid user.")
+        if not name or not email or not enrolled_program or not cohort:
+            raise ValueError("All user details are required.")
+        if len(name) > 64:
+            raise ValueError("Display name must be 64 characters or fewer.")
+        if len(email) > 120:
+            raise ValueError("Email must be 120 characters or fewer.")
+        if "@" not in email:
+            raise ValueError("Please enter a valid email address.")
+        if len(enrolled_program) > 128:
+            raise ValueError("Programme must be 128 characters or fewer.")
+        if len(cohort) > 16:
+            raise ValueError("Cohort must be 16 characters or fewer.")
+
+        user = self.user_repository.find_by_id(user_id)
+        if user is None:
+            raise ValueError("User not found.")
+        if self.user_repository.email_exists(email, exclude_user_id=user_id):
+            raise ValueError("Another user with that email already exists.")
+
+        user.user_name = name
+        user.user_email = email
+        user.enrolled_program = enrolled_program
+        user.cohort = cohort
+        return self.user_repository.update_user_details(user)
 
     def update_user_account_status(self, user_id, account_status):
         if user_id <= 0:

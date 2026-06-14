@@ -7,7 +7,8 @@ class UserRepository:
         rows = db_helper.fetch_all(
             db_helper.get_site_db(),
             """
-            SELECT user_id, user_name, user_email, is_moderator, account_status
+            SELECT user_id, user_name, user_email, is_moderator, account_status,
+                   enrolled_program, cohort
             FROM users
             ORDER BY user_name
             """,
@@ -18,7 +19,8 @@ class UserRepository:
         rows = db_helper.fetch_all(
             db_helper.get_site_db(),
             """
-            SELECT user_id, user_name, user_email, is_moderator, account_status
+            SELECT user_id, user_name, user_email, is_moderator, account_status,
+                   enrolled_program, cohort
             FROM users
             WHERE is_moderator = %s
             ORDER BY user_name
@@ -31,7 +33,8 @@ class UserRepository:
         row = db_helper.fetch_one(
             db_helper.get_site_db(),
             """
-            SELECT user_id, user_name, user_email, is_moderator, account_status
+            SELECT user_id, user_name, user_email, is_moderator, account_status,
+                   enrolled_program, cohort
             FROM users
             WHERE user_id = %s
             """,
@@ -43,7 +46,8 @@ class UserRepository:
         rows = db_helper.fetch_all(
             db_helper.get_site_db(),
             """
-            SELECT user_id, user_name, user_email, is_moderator, account_status
+            SELECT user_id, user_name, user_email, is_moderator, account_status,
+                   enrolled_program, cohort
             FROM users
             WHERE is_moderator = 1
             ORDER BY user_name
@@ -51,19 +55,27 @@ class UserRepository:
         )
         return [self._to_user(row) for row in rows]
 
-    def email_exists(self, email):
+    def email_exists(self, email, exclude_user_id=None):
+        sql = "SELECT user_id FROM users WHERE LOWER(user_email) = LOWER(%s)"
+        params = [email]
+        if exclude_user_id is not None:
+            sql += " AND user_id <> %s"
+            params.append(exclude_user_id)
+        sql += " LIMIT 1"
         return db_helper.fetch_one(
             db_helper.get_site_db(),
-            "SELECT user_id FROM users WHERE LOWER(user_email) = LOWER(%s) LIMIT 1",
-            (email,),
+            sql,
+            tuple(params),
         ) is not None
 
     def insert_user(self, user: User) -> int:
         return db_helper.execute(
             db_helper.get_site_db(),
             """
-            INSERT INTO users (user_email, user_password_hash, user_name, is_moderator, account_status)
-            VALUES (%s, %s, %s, %s, %s)
+            INSERT INTO users
+                (user_email, user_password_hash, user_name, is_moderator, account_status, enrolled_program, cohort)
+            VALUES
+                (%s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 user.user_email,
@@ -71,6 +83,8 @@ class UserRepository:
                 user.user_name,
                 1 if user.is_moderator else 0,
                 user.account_status,
+                user.enrolled_program,
+                user.cohort,
             ),
         )
 
@@ -88,6 +102,20 @@ class UserRepository:
         except Exception:
             db.rollback()
             raise
+
+    def update_user_details(self, user: User):
+        return db_helper.execute(
+            db_helper.get_site_db(),
+            """
+            UPDATE users
+            SET user_name = %s,
+                user_email = %s,
+                enrolled_program = %s,
+                cohort = %s
+            WHERE user_id = %s
+            """,
+            (user.user_name, user.user_email, user.enrolled_program, user.cohort, user.user_id),
+        )
 
     def update_account_status(self, user: User):
         return db_helper.execute(
@@ -138,6 +166,8 @@ class UserRepository:
             user_email=row.get("user_email", ""),
             is_moderator=bool(row.get("is_moderator", False)),
             account_status=row.get("account_status", "active"),
+            enrolled_program=row.get("enrolled_program", ""),
+            cohort=row.get("cohort", ""),
         )
 
     def _find_topic_ids_by_user(self, user_id, cursor):

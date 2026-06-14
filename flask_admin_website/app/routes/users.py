@@ -18,9 +18,11 @@ def users():
             name = request.form.get("user_name", "").strip()
             email = request.form.get("user_email", "").strip()
             password = request.form.get("password", "")
+            enrolled_program = request.form.get("enrolled_program", "").strip()
+            cohort = request.form.get("cohort", "").strip()
 
             try:
-                user_service.create_user(name, email, password, False)
+                user_service.create_user(name, email, password, False, enrolled_program, cohort)
                 success = f'User "{name}" created successfully.'
             except ValueError as exc:
                 error = str(exc)
@@ -37,6 +39,20 @@ def users():
                 error = str(exc)
             except Exception as exc:
                 error = f"Could not update user role: {exc}"
+
+        elif action == "update_details":
+            user_id = _form_int("user_id")
+            name = request.form.get("user_name", "").strip()
+            email = request.form.get("user_email", "").strip()
+            enrolled_program = request.form.get("enrolled_program", "").strip()
+            cohort = request.form.get("cohort", "").strip()
+            try:
+                user_service.update_user_details(user_id, name, email, enrolled_program, cohort)
+                success = "User details updated."
+            except ValueError as exc:
+                error = str(exc)
+            except Exception as exc:
+                error = f"Could not update user details: {exc}"
 
         elif action == "set_status":
             user_id = _form_int("user_id")

@@ -143,7 +143,7 @@ h2 {
 
 .card,
 .stat-card,
-.data-table {
+.table-scroll {
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
@@ -390,8 +390,13 @@ input[type="checkbox"] {
     border-collapse: separate;
     border-spacing: 0;
     font-size: 0.9rem;
-    overflow: hidden;
+    min-width: 960px;
     width: 100%;
+}
+
+.table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
 }
 
 .data-table thead {
@@ -414,6 +419,21 @@ input[type="checkbox"] {
     vertical-align: middle;
 }
 
+.data-table td:nth-child(1),
+.data-table td:nth-child(2),
+.data-table td:nth-child(3) {
+    max-width: 220px;
+    overflow-wrap: anywhere;
+}
+
+.data-table th:nth-last-child(1),
+.data-table th:nth-last-child(2),
+.data-table td:nth-last-child(1),
+.data-table td:nth-last-child(2) {
+    text-align: center;
+    width: 9.5rem;
+}
+
 .data-table tr:hover td {
     background: var(--color-surface-soft);
 }
@@ -423,6 +443,23 @@ input[type="checkbox"] {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
+}
+
+.action-cell form {
+    margin: 0;
+}
+
+.action-cell-vertical {
+    align-items: stretch;
+    flex-direction: column;
+    margin: 0 auto;
+    max-width: 8.5rem;
+    min-width: 7.5rem;
+}
+
+.action-cell-vertical .btn-action,
+.action-cell-vertical .btn-danger-sm {
+    width: 100%;
 }
 
 .comment-preview {
@@ -509,6 +546,72 @@ input[type="checkbox"] {
     vertical-align: middle;
 }
 
+.modal-backdrop {
+    align-items: center;
+    background: rgb(23 33 47 / 0.48);
+    display: flex;
+    inset: 0;
+    justify-content: center;
+    padding: 1.25rem;
+    position: fixed;
+    z-index: 1000;
+}
+
+.modal-backdrop[hidden] {
+    display: none;
+}
+
+.modal-panel {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    box-shadow: 0 26px 70px -32px rgb(23 33 47 / 0.8);
+    max-width: 520px;
+    padding: 1.5rem;
+    width: min(100%, 520px);
+}
+
+.modal-header,
+.modal-actions {
+    align-items: center;
+    display: flex;
+    gap: 0.75rem;
+    justify-content: space-between;
+}
+
+.modal-header {
+    margin-bottom: 1rem;
+}
+
+.modal-header h2 {
+    margin: 0;
+}
+
+.modal-close {
+    align-items: center;
+    background: #edf0ea;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    display: inline-flex;
+    font: inherit;
+    font-weight: 700;
+    height: 2rem;
+    justify-content: center;
+    width: 2rem;
+}
+
+.modal-close:hover {
+    background: #e2e7df;
+    color: var(--color-text);
+}
+
+.modal-actions {
+    justify-content: flex-end;
+    margin-top: 1.25rem;
+}
+
 .site-footer {
     border-top: 1px solid var(--color-border);
     color: var(--color-text-muted);
@@ -544,8 +647,6 @@ input[type="checkbox"] {
     }
 
     .data-table {
-        display: block;
-        overflow-x: auto;
         white-space: nowrap;
     }
 

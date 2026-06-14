@@ -29,6 +29,14 @@
                         <label for="password">Password</label>
                         <input type="password" id="password" name="password" minlength="8" required>
                     </div>
+                    <div class="form-group">
+                        <label for="enrolled_program">Programme</label>
+                        <input type="text" id="enrolled_program" name="enrolled_program" maxlength="128" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="cohort">Cohort</label>
+                        <input type="text" id="cohort" name="cohort" maxlength="16" required>
+                    </div>
                 </div>
 
                 <button type="submit" class="btn btn-primary btn-sm">Create User</button>
@@ -38,11 +46,14 @@
         <div class="card">
             <h2>Manage User Roles</h2>
             {% if users %}
+            <div class="table-scroll">
             <table class="data-table">
                 <thead>
                     <tr>
                         <th>Name</th>
                         <th>Email</th>
+                        <th>Programme</th>
+                        <th>Cohort</th>
                         <th>Current Role</th>
                         <th>Status</th>
                         <th>Role Action</th>
@@ -54,6 +65,8 @@
                     <tr>
                         <td>{{ user.user_name }}</td>
                         <td>{{ user.user_email }}</td>
+                        <td>{{ user.enrolled_program }}</td>
+                        <td>{{ user.cohort }}</td>
                         <td>
                             {% if user.is_moderator %}
                                 <span class="role-badge role-moderator">Moderator</span>
@@ -67,43 +80,84 @@
                             </span>
                         </td>
                         <td>
-                            <form method="post" action="{{ url_for('main.users') }}">
-                                {{ csrf_field() }}
-                                <input type="hidden" name="action" value="set_role">
-                                <input type="hidden" name="user_id" value="{{ user.user_id }}">
-                                {% if user.is_moderator %}
-                                    <input type="hidden" name="is_moderator" value="0">
-                                    <button type="submit" class="btn-action btn-sm">Remove Moderator</button>
-                                {% else %}
-                                    <input type="hidden" name="is_moderator" value="1">
-                                    <button type="submit" class="btn-action btn-sm">Make Moderator</button>
-                                {% endif %}
-                            </form>
+                            <div class="action-cell action-cell-vertical">
+                                <button type="button" class="btn-action btn-sm" onclick="openModal('edit-user-{{ user.user_id }}')">Edit Details</button>
+                                <form method="post" action="{{ url_for('main.users') }}">
+                                    {{ csrf_field() }}
+                                    <input type="hidden" name="action" value="set_role">
+                                    <input type="hidden" name="user_id" value="{{ user.user_id }}">
+                                    {% if user.is_moderator %}
+                                        <input type="hidden" name="is_moderator" value="0">
+                                        <button type="submit" class="btn-action btn-sm">Remove Moderator</button>
+                                    {% else %}
+                                        <input type="hidden" name="is_moderator" value="1">
+                                        <button type="submit" class="btn-action btn-sm">Make Moderator</button>
+                                    {% endif %}
+                                </form>
+                            </div>
                         </td>
                         <td>
-                            <form method="post" action="{{ url_for('main.users') }}">
-                                {{ csrf_field() }}
-                                <input type="hidden" name="action" value="set_status">
-                                <input type="hidden" name="user_id" value="{{ user.user_id }}">
-                                {% if user.account_status == "disabled" %}
-                                    <input type="hidden" name="account_status" value="active">
-                                    <button type="submit" class="btn-action btn-sm">Enable</button>
-                                {% else %}
-                                    <input type="hidden" name="account_status" value="disabled">
-                                    <button type="submit" class="btn-action btn-sm">Disable</button>
-                                {% endif %}
-                            </form>
-                            <form method="post" action="{{ url_for('main.users') }}" onsubmit="return confirm('Delete {{ user.user_name }}? This also removes all their threads and comments.')">
-                                {{ csrf_field() }}
-                                <input type="hidden" name="action" value="delete">
-                                <input type="hidden" name="user_id" value="{{ user.user_id }}">
-                                <button type="submit" class="btn-danger-sm">Delete</button>
-                            </form>
+                            <div class="action-cell action-cell-vertical">
+                                <form method="post" action="{{ url_for('main.users') }}">
+                                    {{ csrf_field() }}
+                                    <input type="hidden" name="action" value="set_status">
+                                    <input type="hidden" name="user_id" value="{{ user.user_id }}">
+                                    {% if user.account_status == "disabled" %}
+                                        <input type="hidden" name="account_status" value="active">
+                                        <button type="submit" class="btn-action btn-sm">Enable</button>
+                                    {% else %}
+                                        <input type="hidden" name="account_status" value="disabled">
+                                        <button type="submit" class="btn-action btn-sm">Disable</button>
+                                    {% endif %}
+                                </form>
+                                <form method="post" action="{{ url_for('main.users') }}" onsubmit="return confirm('Delete {{ user.user_name }}? This also removes all their threads and comments.')">
+                                    {{ csrf_field() }}
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="user_id" value="{{ user.user_id }}">
+                                    <button type="submit" class="btn-danger-sm">Delete</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
+            {% for user in users %}
+            <div class="modal-backdrop" id="edit-user-{{ user.user_id }}" hidden>
+                <section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="edit-user-title-{{ user.user_id }}">
+                    <div class="modal-header">
+                        <h2 id="edit-user-title-{{ user.user_id }}">Edit User Details</h2>
+                        <button type="button" class="modal-close" onclick="closeModal('edit-user-{{ user.user_id }}')" aria-label="Close">x</button>
+                    </div>
+                    <form method="post" action="{{ url_for('main.users') }}">
+                        {{ csrf_field() }}
+                        <input type="hidden" name="action" value="update_details">
+                        <input type="hidden" name="user_id" value="{{ user.user_id }}">
+                        <div class="form-group">
+                            <label for="edit_name_{{ user.user_id }}">Display Name</label>
+                            <input type="text" id="edit_name_{{ user.user_id }}" name="user_name" value="{{ user.user_name }}" maxlength="64" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_email_{{ user.user_id }}">Email</label>
+                            <input type="email" id="edit_email_{{ user.user_id }}" name="user_email" value="{{ user.user_email }}" maxlength="120" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_program_{{ user.user_id }}">Programme</label>
+                            <input type="text" id="edit_program_{{ user.user_id }}" name="enrolled_program" value="{{ user.enrolled_program }}" maxlength="128" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="edit_cohort_{{ user.user_id }}">Cohort</label>
+                            <input type="text" id="edit_cohort_{{ user.user_id }}" name="cohort" value="{{ user.cohort }}" maxlength="16" required>
+                        </div>
+                        <div class="modal-actions">
+                            <button type="button" class="btn-action" onclick="closeModal('edit-user-{{ user.user_id }}')">Cancel</button>
+                            <button type="submit" class="btn btn-primary">Save Details</button>
+                        </div>
+                    </form>
+                </section>
+            </div>
+            {% endfor %}
             {% else %}
                 <p class="muted">No user accounts yet.</p>
             {% endif %}

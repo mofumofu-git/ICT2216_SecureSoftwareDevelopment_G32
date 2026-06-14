@@ -9,3 +9,5 @@ class User:
     user_password_hash: str = ""
     is_moderator: bool = False
     account_status: str = "active"
+    enrolled_program: str = ""
+    cohort: str = ""
