@@ -1,0 +1,163 @@
+from __future__ import annotations
+
+import importlib
+import re
+import sys
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def clear_app_package() -> None:
+    for module_name in list(sys.modules):
+        if module_name == "app" or module_name.startswith("app."):
+            del sys.modules[module_name]
+
+
+def load_flask_app(project_dir: str):
+    project_path = ROOT / project_dir
+    sys.path.insert(0, str(project_path))
+    try:
+        clear_app_package()
+        app_module = importlib.import_module("app")
+        flask_app = app_module.create_app()
+        flask_app.config.update(TESTING=True)
+        return flask_app
+    finally:
+        sys.path.remove(str(project_path))
+
+
+def assert_routes(flask_app, required_routes: set[str]) -> None:
+    registered_routes = {rule.rule for rule in flask_app.url_map.iter_rules()}
+    missing_routes = sorted(required_routes - registered_routes)
+    if missing_routes:
+        raise AssertionError(f"Missing routes: {', '.join(missing_routes)}")
+
+
+def assert_login_page_renders(flask_app) -> None:
+    response = flask_app.test_client().get("/login")
+    if response.status_code != 200:
+        raise AssertionError(f"/login returned HTTP {response.status_code}")
+
+
+def extract_csrf_token(response) -> str:
+    body = response.get_data(as_text=True)
+    match = re.search(r'name="csrf_token" value="([^"]+)"', body)
+    if match is None:
+        raise AssertionError("CSRF token field was not rendered")
+    return match.group(1)
+
+
+class FlaskAppSmokeTests(unittest.TestCase):
+    def test_discussion_website_registers_expected_routes(self) -> None:
+        flask_app = load_flask_app("flask_discussion_website")
+        assert_routes(
+            flask_app,
+            {
+                "/",
+                "/login",
+                "/logout",
+                "/modules",
+                "/history",
+                "/account",
+                "/contributions",
+                "/moderator/reports",
+            },
+        )
+        assert_login_page_renders(flask_app)
+
+    def test_discussion_security_controls(self) -> None:
+        flask_app = load_flask_app("flask_discussion_website")
+        client = flask_app.test_client()
+
+        login_page = client.get("/login")
+        token = extract_csrf_token(login_page)
+
+        missing_csrf = client.post("/login", data={"email": "user", "password": "wrong"})
+        self.assertEqual(missing_csrf.status_code, 400)
+        self.assertIn("Bad request", missing_csrf.get_data(as_text=True))
+
+        not_found = client.get("/missing-page")
+        self.assertEqual(not_found.status_code, 404)
+        self.assertIn("Page not found", not_found.get_data(as_text=True))
+
+        auth_service = sys.modules["app.auth.routes"].auth_service
+        with patch.object(auth_service, "authenticate_user", side_effect=ValueError("Invalid email or password.")):
+            for _ in range(5):
+                response = client.post(
+                    "/login",
+                    data={"email": "rate-limit@example.com", "password": "wrong", "csrf_token": token},
+                )
+                self.assertEqual(response.status_code, 200)
+            limited = client.post(
+                "/login",
+                data={"email": "rate-limit@example.com", "password": "wrong", "csrf_token": token},
+            )
+            self.assertEqual(limited.status_code, 429)
+
+        with client.session_transaction() as session:
+            session["user_id"] = 1
+            session["_last_activity"] = int(time.time()) - (31 * 60)
+        expired = client.get("/modules")
+        self.assertEqual(expired.status_code, 302)
+        self.assertIn("/login", expired.headers["Location"])
+
+    def test_admin_website_registers_expected_routes(self) -> None:
+        flask_app = load_flask_app("flask_admin_website")
+        assert_routes(
+            flask_app,
+            {
+                "/",
+                "/login",
+                "/logout",
+                "/dashboard",
+                "/modules",
+                "/users",
+                "/account",
+            },
+        )
+        assert_login_page_renders(flask_app)
+
+    def test_admin_security_controls(self) -> None:
+        flask_app = load_flask_app("flask_admin_website")
+        client = flask_app.test_client()
+
+        login_page = client.get("/login")
+        token = extract_csrf_token(login_page)
+
+        missing_csrf = client.post("/login", data={"email": "admin", "password": "wrong"})
+        self.assertEqual(missing_csrf.status_code, 400)
+        self.assertIn("Bad request", missing_csrf.get_data(as_text=True))
+
+        not_found = client.get("/missing-page")
+        self.assertEqual(not_found.status_code, 404)
+        self.assertIn("Page not found", not_found.get_data(as_text=True))
+
+        auth_service = sys.modules["app.auth.routes"].auth_service
+        with patch.object(auth_service, "authenticate_admin", side_effect=ValueError("Invalid email or password.")):
+            for _ in range(5):
+                response = client.post(
+                    "/login",
+                    data={"email": "rate-limit-admin@example.com", "password": "wrong", "csrf_token": token},
+                )
+                self.assertEqual(response.status_code, 200)
+            limited = client.post(
+                "/login",
+                data={"email": "rate-limit-admin@example.com", "password": "wrong", "csrf_token": token},
+            )
+            self.assertEqual(limited.status_code, 429)
+
+        with client.session_transaction() as session:
+            session["admin_id"] = 1
+            session["_last_activity"] = int(time.time()) - (31 * 60)
+        expired = client.get("/dashboard")
+        self.assertEqual(expired.status_code, 302)
+        self.assertIn("/login", expired.headers["Location"])
+
+
+if __name__ == "__main__":
+    unittest.main()
