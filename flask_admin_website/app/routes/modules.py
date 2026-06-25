@@ -1,4 +1,4 @@
-from flask import render_template, request
+from flask import current_app, render_template, request
 
 from . import main_bp
 from ..auth import login_required
@@ -21,8 +21,9 @@ def modules():
                 success = f'Module "{name}" created.'
             except ValueError as exc:
                 error = str(exc)
-            except Exception as exc:
-                error = f"Could not create module: {exc}"
+            except Exception:
+                current_app.logger.exception("Admin module creation failed")
+                error = "Could not create module. Please try again."
 
         elif action == "edit":
             module_id = _form_int("module_id")
@@ -34,8 +35,9 @@ def modules():
                 success = "Module details saved."
             except ValueError as exc:
                 error = str(exc)
-            except Exception as exc:
-                error = f"Could not update module: {exc}"
+            except Exception:
+                current_app.logger.exception("Admin module update failed")
+                error = "Could not update module. Please try again."
 
         elif action == "update_staff":
             module_id = _form_int("module_id")
@@ -45,8 +47,9 @@ def modules():
                 success = "Moderator assignments saved."
             except ValueError as exc:
                 error = str(exc)
-            except Exception as exc:
-                error = f"Could not update moderators: {exc}"
+            except Exception:
+                current_app.logger.exception("Admin module moderator update failed")
+                error = "Could not update moderators. Please try again."
 
         elif action == "update_access":
             module_id = _form_int("module_id")
@@ -56,8 +59,9 @@ def modules():
                 success = "Module access saved."
             except ValueError as exc:
                 error = str(exc)
-            except Exception as exc:
-                error = f"Could not update module access: {exc}"
+            except Exception:
+                current_app.logger.exception("Admin module access update failed")
+                error = "Could not update module access. Please try again."
 
         elif action == "delete":
             module_id = _form_int("module_id")
@@ -66,8 +70,9 @@ def modules():
                 success = "Module deleted."
             except ValueError as exc:
                 error = str(exc)
-            except Exception as exc:
-                error = f"Could not delete module: {exc}"
+            except Exception:
+                current_app.logger.exception("Admin module deletion failed")
+                error = "Could not delete module. Please try again."
 
     modules, moderator_users = module_service.get_module_page_data()
     return render_template(

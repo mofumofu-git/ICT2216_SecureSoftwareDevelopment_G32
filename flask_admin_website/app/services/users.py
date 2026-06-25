@@ -1,4 +1,5 @@
 from ..dao.user_repository import UserRepository
+from ..security_utils.validation import normalize_email, normalize_text, validate_password
 from ..models import User
 from ..security import hash_password
 
@@ -25,18 +26,11 @@ class UserService:
     def create_user(self, name, email, password, is_moderator, enrolled_program, cohort):
         if not name or not email or not password or not enrolled_program or not cohort:
             raise ValueError("All fields are required.")
-        if len(name) > 64:
-            raise ValueError("Display name must be 64 characters or fewer.")
-        if len(email) > 120:
-            raise ValueError("Email must be 120 characters or fewer.")
-        if "@" not in email:
-            raise ValueError("Please enter a valid email address.")
-        if len(password) < 8:
-            raise ValueError("Password must be at least 8 characters.")
-        if len(enrolled_program) > 128:
-            raise ValueError("Programme must be 128 characters or fewer.")
-        if len(cohort) > 16:
-            raise ValueError("Cohort must be 16 characters or fewer.")
+        name = normalize_text(name, "Display name", 64)
+        email = normalize_email(email)
+        validate_password(password)
+        enrolled_program = normalize_text(enrolled_program, "Programme", 128)
+        cohort = normalize_text(cohort, "Cohort", 32)
         if self.user_repository.email_exists(email):
             raise ValueError("A user with that email already exists.")
 
@@ -67,16 +61,10 @@ class UserService:
             raise ValueError("Invalid user.")
         if not name or not email or not enrolled_program or not cohort:
             raise ValueError("All user details are required.")
-        if len(name) > 64:
-            raise ValueError("Display name must be 64 characters or fewer.")
-        if len(email) > 120:
-            raise ValueError("Email must be 120 characters or fewer.")
-        if "@" not in email:
-            raise ValueError("Please enter a valid email address.")
-        if len(enrolled_program) > 128:
-            raise ValueError("Programme must be 128 characters or fewer.")
-        if len(cohort) > 16:
-            raise ValueError("Cohort must be 16 characters or fewer.")
+        name = normalize_text(name, "Display name", 64)
+        email = normalize_email(email)
+        enrolled_program = normalize_text(enrolled_program, "Programme", 128)
+        cohort = normalize_text(cohort, "Cohort", 32)
 
         user = self.user_repository.find_by_id(user_id)
         if user is None:

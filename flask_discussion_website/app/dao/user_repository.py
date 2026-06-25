@@ -97,7 +97,7 @@ class UserRepository:
 
     def find_session_status_by_id(self, user_id):
         row = db_helper.fetch_one(
-            "SELECT points_count, account_status FROM users WHERE user_id = %s",
+            "SELECT points_count, account_status, is_moderator FROM users WHERE user_id = %s",
             (user_id,),
         )
         return UserSessionStatus.from_row(row)

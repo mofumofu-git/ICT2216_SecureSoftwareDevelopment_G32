@@ -1,6 +1,8 @@
+from .. import access_control
 from ..dao.thread_repository import ThreadRepository
 from ..dao.topic_repository import TopicRepository
 from ..dao.user_repository import UserRepository
+from ..security_utils.validation import normalize_search_query, normalize_text
 from ..models import Thread
 from .modules import module_service
 
@@ -15,9 +17,12 @@ class ThreadService:
         topic = self.topic_repository.find_by_id(topic_id)
         if topic is None:
             return "not_found"
-        if not module_service.user_has_module_access(int(topic["module_id"]), user_id):
+        if not access_control.can_access_module(module_service, topic["module_id"], user_id):
             return "forbidden"
-        if not title or len(title) > 128 or not body or len(body) > 2048:
+        try:
+            title = normalize_text(title, "Thread title", 128)
+            body = normalize_text(body, "Thread content", 2048, multiline=True)
+        except ValueError:
             return "invalid"
 
         thread = Thread(topic_id=topic_id, author_id=user_id, title=title, body=body)
@@ -26,6 +31,7 @@ class ThreadService:
         return thread_id
 
     def get_threads(self, topic_id=None, search=None, filter_by="all", sort_by="newest", user_id=None):
+        search = normalize_search_query(search) if search is not None else None
         rows = self.thread_repository.find_many(topic_id, search, filter_by, sort_by, user_id)
         for row in rows:
             row["body_preview"] = self._truncate(row["body"] or "", 160)
@@ -42,7 +48,7 @@ class ThreadService:
         thread = self.get_thread(thread_id, viewer_id=viewer_id)
         if thread is None:
             return "not_found", None
-        if not module_service.user_has_module_access(int(thread["module_id"]), user_id):
+        if not access_control.can_access_module(module_service, thread["module_id"], user_id):
             return "forbidden", None
         return "ok", thread
 
@@ -53,19 +59,20 @@ class ThreadService:
 
         return "ok", {
             "thread": thread,
-            "can_moderate_thread": module_service.is_module_moderator(int(thread["module_id"]), user_id),
-            "can_select_best_answer": int(thread["author_id"]) == int(user_id),
+            "can_moderate_thread": access_control.can_moderate_module(module_service, thread["module_id"], user_id),
+            "can_select_best_answer": access_control.owns_record(thread, user_id, "author_id"),
         }
 
     def update_thread(self, thread_id, user_id, title, body):
         thread = self.get_thread(thread_id)
         if thread is None:
             return "not_found"
-        if not module_service.user_has_module_access(int(thread["module_id"]), user_id):
-            return "forbidden"
-        if not title or len(title) > 128 or not body or len(body) > 2048:
+        try:
+            title = normalize_text(title, "Thread title", 128)
+            body = normalize_text(body, "Thread content", 2048, multiline=True)
+        except ValueError:
             return "invalid"
-        if int(thread["author_id"]) != int(user_id):
+        if not access_control.can_manage_owned_content(module_service, thread, user_id, "author_id"):
             return "forbidden"
         thread.title = title
         thread.body = body
@@ -76,11 +83,7 @@ class ThreadService:
         thread = self.get_thread(thread_id)
         if thread is None:
             return "not_found"
-        if not module_service.user_has_module_access(int(thread["module_id"]), actor_id):
-            return "forbidden"
-        is_owner = int(thread["author_id"]) == int(actor_id)
-        is_moderator = module_service.is_module_moderator(int(thread["module_id"]), actor_id)
-        if not is_owner and not is_moderator:
+        if not access_control.can_delete_content(module_service, thread, actor_id, "author_id"):
             return "forbidden"
         self.thread_repository.soft_delete_with_reports(thread_id, actor_id)
         return "deleted"
