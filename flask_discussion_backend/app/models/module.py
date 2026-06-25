@@ -10,6 +10,7 @@ class Module(RecordMixin):
     module_name: str = ""
     name: str = ""
     module_description: str | None = None
+    module_programs: str | None = None
     moderator_names: str | None = None
     topic_count: int = 0
     thread_count: int = 0

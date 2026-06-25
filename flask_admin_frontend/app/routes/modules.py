@@ -16,8 +16,9 @@ def modules():
 
         if action == "create":
             name = request.form.get("module_name", "").strip()
+            programs = [p.strip() for p in request.form.getlist("module_programs") if p.strip()]
             try:
-                module_service.create_module(name)
+                module_service.create_module(name, programs)
                 success = f'Module "{name}" created.'
             except ValueError as exc:
                 error = str(exc)
@@ -29,8 +30,9 @@ def modules():
             code = request.form.get("module_code", "").strip()
             name = request.form.get("module_name", "").strip()
             description = request.form.get("module_description", "").strip()
+            programs = [p.strip() for p in request.form.getlist("module_programs") if p.strip()]
             try:
-                module_service.update_module(module_id, code, name, description)
+                module_service.update_module(module_id, code, name, description, programs)
                 success = "Module details saved."
             except ValueError as exc:
                 error = str(exc)
@@ -69,11 +71,12 @@ def modules():
             except Exception as exc:
                 error = f"Could not delete module: {exc}"
 
-    modules, moderator_users = module_service.get_module_page_data()
+    modules, moderator_users, program_options = module_service.get_module_page_data()
     return render_template(
         "modules.html",
         modules=modules,
         moderator_users=moderator_users,
+        program_options=program_options,
         error=error,
         success=success,
     )

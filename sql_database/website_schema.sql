@@ -23,6 +23,7 @@ DROP TABLE IF EXISTS `thread_likes`;
 DROP TABLE IF EXISTS `comments`;
 DROP TABLE IF EXISTS `password_reset_tokens`;
 DROP TABLE IF EXISTS `user_module`;
+DROP TABLE IF EXISTS `module_program`;
 DROP TABLE IF EXISTS `module_moderator`;
 DROP TABLE IF EXISTS `threads`;
 DROP TABLE IF EXISTS `topics`;
@@ -110,6 +111,21 @@ CREATE TABLE `module_moderator` (
 
     CONSTRAINT `fk_module_moderator_user`
         FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- -------------------------------------------------------------
+-- module_program (a module may belong to multiple programmes)
+-- -------------------------------------------------------------
+CREATE TABLE `module_program` (
+    `module_id`    INT UNSIGNED NOT NULL,
+    `program_name` VARCHAR(64) NOT NULL,
+
+    PRIMARY KEY (`module_id`, `program_name`),
+
+    CONSTRAINT `fk_module_program_module`
+        FOREIGN KEY (`module_id`) REFERENCES `modules` (`module_id`)
         ON DELETE CASCADE
         ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
