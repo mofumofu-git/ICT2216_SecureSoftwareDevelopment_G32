@@ -16,10 +16,7 @@
             <a href="{{ url_for('main.modules') }}" class="nav-link">Modules</a>
             <a href="{{ url_for('main.users') }}" class="nav-link">Users</a>
             <a href="{{ url_for('main.account') }}" class="admin-name">{{ current_admin.name }}</a>
-            <form class="nav-logout-form" method="post" action="{{ url_for('auth.logout') }}">
-                {{ csrf_field() }}
-                <button type="submit" class="nav-link nav-link-danger nav-logout-button">Log out</button>
-            </form>
+            <a href="{{ url_for('auth.logout') }}" class="nav-link nav-link-danger">Log out</a>
         </nav>
         {% endif %}
     </div>

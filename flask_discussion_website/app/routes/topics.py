@@ -2,7 +2,6 @@ from flask import abort, redirect, render_template, request, url_for
 
 from . import main_bp
 from ..auth import current_user, login_required
-from ..security_utils.validation import normalize_search_query
 from ..services.threads import thread_service
 from ..services.topics import topic_service
 
@@ -11,10 +10,7 @@ from ..services.topics import topic_service
 @login_required
 def topics(module_id):
     user = current_user()
-    try:
-        search = normalize_search_query(request.args.get("q", ""))
-    except ValueError:
-        abort(400)
+    search = request.args.get("q", "").strip()
     status, data = topic_service.get_topics_page_data(module_id, user["id"], search=search or None)
     if status == "not_found":
         abort(404)
@@ -26,7 +22,7 @@ def topics(module_id):
         module=data["module"],
         topics=data["topics"],
         can_create_topic=data["can_create_topic"],
-        search=search or "",
+        search=search,
     )
 
 
@@ -95,10 +91,7 @@ def topic_threads(topic_id):
     if status == "forbidden":
         abort(403)
 
-    try:
-        search = normalize_search_query(request.args.get("q", ""))
-    except ValueError:
-        abort(400)
+    search = request.args.get("q", "").strip()
     filter_by = request.args.get("filter", "all")
     sort_by = request.args.get("sort", "newest")
     allowed_filters = {"all", "mine", "unanswered", "answered"}
@@ -119,7 +112,7 @@ def topic_threads(topic_id):
         "discussions.html",
         topic=topic,
         threads=threads,
-        search=search or "",
+        search=search,
         filter_by=filter_by,
         sort_by=sort_by,
         user=user,

@@ -88,17 +88,6 @@ a:hover {
     text-transform: uppercase;
 }
 
-.nav-logout-form {
-    margin: 0;
-}
-
-.nav-logout-button {
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-    font: inherit;
-}
-
 .nav-link:hover {
     background: rgb(255 255 255 / 0.08);
     color: #fff;

@@ -1,5 +1,4 @@
 from ..dao.user_repository import UserRepository
-from ..security_utils.validation import normalize_email, normalize_text, validate_password
 from ..models import User
 from ..security import hash_password, verify_password
 
@@ -31,10 +30,6 @@ class AccountService:
         user = self.get_user_account(user_id)
         if user is None:
             raise ValueError("Account not found.")
-        name = normalize_text(name, "Name", 64)
-        email = normalize_email(email)
-        enrolled_program = normalize_text(enrolled_program, "Program", 64)
-        cohort = normalize_text(cohort, "Cohort", 32)
         user.user_name = name
         user.user_email = email
         user.enrolled_program = enrolled_program
@@ -53,7 +48,8 @@ class AccountService:
             raise ValueError("Account not found.")
         if not verify_password(account["user_password"], current_password):
             raise ValueError("Current password is incorrect.")
-        validate_password(new_password)
+        if len(new_password) > 64:
+            raise ValueError("Password must be 64 characters or fewer.")
         if new_password != confirm_password:
             raise ValueError("New passwords do not match.")
         self.update_user_password(user_id, new_password)

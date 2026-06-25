@@ -1,7 +1,4 @@
-from .. import access_control
 from ..dao.report_repository import ReportRepository
-from ..security_utils.validation import normalize_text
-from .modules import module_service
 
 
 class ReportService:
@@ -10,17 +7,11 @@ class ReportService:
 
     def submit_report(self, target_type, target_id, reporter_id, reason):
         if target_type not in {"thread", "comment"}:
-            return "invalid"
-        try:
-            reason = normalize_text(reason, "Report reason", 512, multiline=True)
-        except ValueError:
-            return "invalid"
-
-        target = self.report_repository.find_target_context(target_type, target_id)
-        if target is None:
+            raise ValueError("Invalid report target.")
+        if not reason:
+            raise ValueError("Report reason is required.")
+        if not self.report_repository.target_exists(target_type, target_id):
             return "not_found"
-        if not access_control.can_access_module(module_service, target["module_id"], reporter_id):
-            return "forbidden"
         if self.report_repository.pending_report_exists(target_type, target_id, reporter_id):
             return "duplicate"
         self.report_repository.insert_report(target_type, target_id, reporter_id, reason)

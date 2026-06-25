@@ -1,5 +1,4 @@
 from ..dao.module_repository import ModuleRepository
-from ..security_utils.validation import normalize_search_query
 
 
 class ModuleService:
@@ -7,7 +6,6 @@ class ModuleService:
         self.module_repository = module_repository or ModuleRepository()
 
     def get_modules(self, search=None, user_id=None):
-        search = normalize_search_query(search) if search is not None else None
         modules = self.module_repository.find_all(search, user_id)
         for module in modules:
             module["moderator_label"] = (

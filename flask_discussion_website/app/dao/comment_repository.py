@@ -48,9 +48,7 @@ class CommentRepository:
             """
             SELECT 1
             FROM comments
-            WHERE comment_id = %s
-              AND thread_id = %s
-              AND is_deleted = 0
+            WHERE comment_id = %s AND thread_id = %s
             LIMIT 1
             """,
             (comment_id, thread_id),

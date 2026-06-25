@@ -1,5 +1,4 @@
 from ..db import db_helper
-from ..security_utils.validation import sql_like_contains
 from ..models import Topic
 
 
@@ -18,8 +17,8 @@ class TopicRepository:
         """
         params = [module_id]
         if search:
-            sql += " AND t.topic_name LIKE %s ESCAPE '\\\\'"
-            params.append(sql_like_contains(search))
+            sql += " AND t.topic_name LIKE %s"
+            params.append(f"%{search}%")
         sql += """
             GROUP BY t.topic_id, t.topic_name, t.created_at, t.user_id, u.user_name
             ORDER BY t.topic_name

@@ -1,5 +1,4 @@
 from ..dao.module_repository import ModuleRepository
-from ..security_utils.validation import normalize_text
 from ..models import Module, ModuleAssignment, ModeratorOption, UserAccessOption
 from .users import user_service
 
@@ -66,7 +65,6 @@ class ModuleService:
     def create_module(self, name):
         if not name:
             raise ValueError("Module name is required.")
-        name = normalize_text(name, "Module name", 128)
 
         module = Module(
             module_id=0,
@@ -81,9 +79,10 @@ class ModuleService:
             raise ValueError("Invalid module.")
         if not code or not name:
             raise ValueError("Module code and name are required.")
-        code = normalize_text(code.upper(), "Module code", 32)
-        name = normalize_text(name, "Module name", 128)
-        description = normalize_text(description, "Module description", 2048, multiline=True, required=False)
+        if len(code) > 32:
+            raise ValueError("Module code must be 32 characters or fewer.")
+        if len(name) > 128:
+            raise ValueError("Module name must be 128 characters or fewer.")
         if self.module_repository.module_code_exists(code, exclude_module_id=module_id):
             raise ValueError("Another module already uses that code.")
 

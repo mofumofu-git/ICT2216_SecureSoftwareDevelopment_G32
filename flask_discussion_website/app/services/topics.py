@@ -1,6 +1,4 @@
-from .. import access_control
 from ..dao.topic_repository import TopicRepository
-from ..security_utils.validation import normalize_search_query, normalize_text
 from ..models import Topic
 from .modules import module_service
 
@@ -10,31 +8,30 @@ class TopicService:
         self.topic_repository = topic_repository or TopicRepository()
 
     def get_topics(self, module_id, search=None):
-        search = normalize_search_query(search) if search is not None else None
         return self.topic_repository.find_many(module_id, search)
 
     def get_topics_page_data(self, module_id, user_id, search=None):
         module = module_service.get_module(module_id)
         if module is None:
             return "not_found", None
-        if not access_control.can_access_module(module_service, module_id, user_id):
+        if not module_service.user_has_module_access(module_id, user_id):
             return "forbidden", None
 
         return "ok", {
             "module": module,
             "topics": self.get_topics(module_id, search=search),
-            "can_create_topic": access_control.can_moderate_module(module_service, module_id, user_id),
+            "can_create_topic": module_service.is_module_moderator(module_id, user_id),
         }
 
     def create_topic(self, module_id, user_id, name):
         module = module_service.get_module(module_id)
         if module is None:
             return "not_found"
-        if not access_control.can_moderate_module(module_service, module_id, user_id):
+        if not module_service.user_has_module_access(module_id, user_id):
             return "forbidden"
-        try:
-            name = normalize_text(name, "Topic name", 128)
-        except ValueError:
+        if not module_service.is_module_moderator(module_id, user_id):
+            return "forbidden"
+        if not name or len(name) > 128:
             return "invalid"
         topic = Topic(module_id=module_id, user_id=user_id, name=name)
         return self.topic_repository.insert(topic)
@@ -46,7 +43,7 @@ class TopicService:
         topic = self.get_topic(topic_id)
         if topic is None:
             return "not_found", None
-        if not access_control.can_access_module(module_service, topic["module_id"], user_id):
+        if not module_service.user_has_module_access(int(topic["module_id"]), user_id):
             return "forbidden", None
         return "ok", topic
 
@@ -54,11 +51,11 @@ class TopicService:
         topic = self.get_topic(topic_id)
         if topic is None:
             return "not_found"
-        try:
-            name = normalize_text(name, "Topic name", 128)
-        except ValueError:
+        if not module_service.user_has_module_access(int(topic["module_id"]), user_id):
+            return "forbidden"
+        if not name or len(name) > 128:
             return "invalid"
-        if not access_control.can_manage_owned_content(module_service, topic, user_id, "user_id"):
+        if int(topic["user_id"]) != int(user_id):
             return "forbidden"
         topic.name = name
         self.topic_repository.update(topic)
@@ -68,7 +65,11 @@ class TopicService:
         topic = self.get_topic(topic_id)
         if topic is None:
             return "not_found"
-        if not access_control.can_delete_content(module_service, topic, actor_id, "user_id"):
+        if not module_service.user_has_module_access(int(topic["module_id"]), actor_id):
+            return "forbidden"
+        is_owner = int(topic["user_id"]) == int(actor_id)
+        is_moderator = module_service.is_module_moderator(int(topic["module_id"]), actor_id)
+        if not is_owner and not is_moderator:
             return "forbidden"
         self.topic_repository.delete_graph(topic_id)
         return "deleted"

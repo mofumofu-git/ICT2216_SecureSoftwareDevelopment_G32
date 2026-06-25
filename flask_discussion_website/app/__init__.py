@@ -1,4 +1,4 @@
-from flask import Flask, current_app
+from flask import Flask
 
 from .auth import auth_bp, current_user
 from .db import close_db
@@ -22,10 +22,7 @@ def create_app():
         if user is not None:
             from .services.modules import module_service
 
-            try:
-                nav_modules = module_service.get_modules(user_id=user["id"])
-            except Exception:
-                current_app.logger.exception("Could not load navigation modules")
+            nav_modules = module_service.get_modules(user_id=user["id"])
         return {"current_user": user, "nav_modules": nav_modules}
 
     return app

@@ -1,5 +1,4 @@
 from ..db import db_helper
-from ..security_utils.validation import sql_like_contains
 from ..models import Module
 
 
@@ -39,8 +38,8 @@ class ModuleRepository:
             params.extend([user_id, user_id])
 
         if search:
-            sql += " AND m.module_name LIKE %s ESCAPE '\\\\'"
-            params.append(sql_like_contains(search))
+            sql += " AND m.module_name LIKE %s"
+            params.append(f"%{search}%")
 
         sql += """
             GROUP BY m.module_id, m.module_code, m.module_name, m.module_description
