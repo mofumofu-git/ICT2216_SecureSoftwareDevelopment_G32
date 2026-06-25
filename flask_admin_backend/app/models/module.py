@@ -15,6 +15,8 @@ class UserAccessOption:
     user_name: str
     data_name: str
     has_access: bool = False
+    enrolled_program: str = ""
+    cohort: str = ""
 
 
 @dataclass
@@ -30,6 +32,7 @@ class Module:
     module_code: str
     module_name: str
     module_description: str | None = None
+    module_programs: list[str] = field(default_factory=list)
     topic_count: int = 0
     thread_count: int = 0
     assigned_ids: list[int] = field(default_factory=list)

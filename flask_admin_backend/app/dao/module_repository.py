@@ -74,6 +74,47 @@ class ModuleRepository:
             for row in rows
         ]
 
+    def find_program_assignments(self):
+        rows = db_helper.fetch_all(
+            db_helper.get_site_db(),
+            """
+            SELECT module_id, program_name
+            FROM module_program
+            ORDER BY program_name
+            """,
+        )
+        return [(int(row["module_id"]), row["program_name"]) for row in rows]
+
+    def find_program_options(self):
+        rows = db_helper.fetch_all(
+            db_helper.get_site_db(),
+            """
+            SELECT enrolled_program AS program_name
+            FROM users
+            WHERE enrolled_program IS NOT NULL AND enrolled_program <> ''
+            UNION
+            SELECT program_name
+            FROM module_program
+            ORDER BY program_name
+            """,
+        )
+        return [row["program_name"] for row in rows]
+
+    def replace_programs(self, module_id: int, program_names: list[str]):
+        db = db_helper.get_site_db()
+        try:
+            with db.cursor() as cursor:
+                cursor.execute("DELETE FROM module_program WHERE module_id = %s", (module_id,))
+                for program_name in program_names:
+                    cursor.execute(
+                        "INSERT INTO module_program (module_id, program_name) VALUES (%s, %s)",
+                        (module_id, program_name),
+                    )
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+
     def module_code_exists(self, code, exclude_module_id=None):
         sql = "SELECT module_id FROM modules WHERE module_code = %s"
         params = [code]
@@ -177,6 +218,7 @@ class ModuleRepository:
                 cursor.execute("DELETE FROM topics WHERE module_id = %s", (module_id,))
                 cursor.execute("DELETE FROM user_module WHERE module_id = %s", (module_id,))
                 cursor.execute("DELETE FROM module_moderator WHERE module_id = %s", (module_id,))
+                cursor.execute("DELETE FROM module_program WHERE module_id = %s", (module_id,))
                 cursor.execute("DELETE FROM modules WHERE module_id = %s", (module_id,))
             db.commit()
         except Exception:

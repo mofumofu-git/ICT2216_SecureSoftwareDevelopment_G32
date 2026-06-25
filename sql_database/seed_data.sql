@@ -32,7 +32,8 @@ VALUES
 (1, 'user', 'scrypt:32768:8:1$fIWVrbohuKpkf7Q6$cd68ef7ac49041d3f9da49944a65de91c7623f4d2b4a6fb69b37a4f316242c374cd786d860911e7e8533c48a0408f9252729fb02ec2dc7c3837920e39cb3832f', 'User', 0, 0, 'Information Security', '2024', 'active'),
 (2, 'mod', 'scrypt:32768:8:1$L1OcUW07YP6CB6zv$a9ce3760129abc38e397422ee4a83815ceb45111a4b27073a918bd02a2ed9fe5dfea920e032c6e031424aa4083f9d5c306f85c451afdf592ad5c5f5d007bcb16', 'Mod', 1, 0, 'Information Security', '2024', 'active'),
 (3, 'scuba@sit.singaporetech.edu.sg', 'scrypt:32768:8:1$ZilU1zYH11VmFyoK$a1b72eb0a5ecf69f830d49f5610702cdd42c7b047f79420274d68c54406c6b1c742e746577cd891ab01dacb5cf9178b36cc7377213e8ff2238808c31e379eab8', 'scuba', 1, 0, 'Information Security', '2023', 'active'),
-(4, 'senior@sit.singaporetech.edu.sg', 'scrypt:32768:8:1$jjqhQGwRbcL0bcBx$3523fb2625c23e9cf737b65c56cddda19686a5235067a643d0cd03725b3876c03f6ca46500e5a9141a6a5908c230f4d73ab805e7413910d3e1613cfea3b0664b', 'Senior Student', 0, 0, 'Information Security', '2022', 'active');
+(4, 'senior@sit.singaporetech.edu.sg', 'scrypt:32768:8:1$jjqhQGwRbcL0bcBx$3523fb2625c23e9cf737b65c56cddda19686a5235067a643d0cd03725b3876c03f6ca46500e5a9141a6a5908c230f4d73ab805e7413910d3e1613cfea3b0664b', 'Senior Student', 0, 0, 'Information Security', '2022', 'active'),
+(5, 'softwareengineer@sit.singaporetech.edu.sg', 'scrypt:32768:8:1$jjqhQGwRbcL0bcBx$3523fb2625c23e9cf737b65c56cddda19686a5235067a643d0cd03725b3876c03f6ca46500e5a9141a6a5908c230f4d73ab805e7413910d3e1613cfea3b0664b', 'SE Demo', 0, 0, 'Software Engineering', '2022', 'active');
 
 -- -------------------------------------------------------------
 -- Seed modules
@@ -42,7 +43,20 @@ INSERT INTO `modules`
 VALUES
 (1, 'CS1010', 'Programming Methodology', 'Coursewide discussion space for programming questions, assignments, and revision.'),
 (2, 'ICT2216', 'Secure Software Development', 'Discussion space for secure software concepts, threat modelling, and project deliverables.'),
-(3, 'INF1008', 'Data Structures and Algorithms', 'Discussion space for algorithms, data structures, tutorials, and exam revision.');
+(3, 'INF1008', 'Data Structures and Algorithms', 'Discussion space for algorithms, data structures, tutorials, and exam revision.'),
+(4, 'INF1009', 'Mathematics 1', 'Discussion space Math and Calculus');
+
+-- -------------------------------------------------------------
+-- Seed module programmes (a module may belong to multiple programmes)
+-- -------------------------------------------------------------
+INSERT INTO `module_program`
+(`module_id`, `program_name`)
+VALUES
+(1, 'Information Security'),
+(2, 'Information Security'),
+(3, 'Information Security'),
+(4, 'Software Engineering');
+
 
 -- -------------------------------------------------------------
 -- Seed module access

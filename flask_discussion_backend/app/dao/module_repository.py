@@ -10,12 +10,14 @@ class ModuleRepository:
                    m.module_name,
                    CONCAT(m.module_code, ' ', m.module_name) AS name,
                    m.module_description,
+                   GROUP_CONCAT(DISTINCT mp.program_name ORDER BY mp.program_name SEPARATOR ', ') AS module_programs,
                    GROUP_CONCAT(DISTINCT u.user_name ORDER BY u.user_name SEPARATOR ', ') AS moderator_names,
                    COUNT(DISTINCT t.topic_id) AS topic_count,
                    COUNT(DISTINCT th.thread_id) AS thread_count
             FROM modules m
             LEFT JOIN module_moderator mm ON mm.module_id = m.module_id
             LEFT JOIN users u ON u.user_id = mm.user_id
+            LEFT JOIN module_program mp ON mp.module_id = m.module_id
             LEFT JOIN topics t ON t.module_id = m.module_id
             LEFT JOIN threads th ON th.topic_id = t.topic_id AND th.is_deleted = 0
             WHERE 1=1
@@ -33,9 +35,17 @@ class ModuleRepository:
                         SELECT 1 FROM module_moderator mm_access
                         WHERE mm_access.module_id = m.module_id AND mm_access.user_id = %s
                     )
+                    OR EXISTS (
+                        SELECT 1 FROM module_program mp_access
+                        JOIN users u_prog ON u_prog.user_id = %s
+                        WHERE mp_access.module_id = m.module_id
+                          AND u_prog.enrolled_program IS NOT NULL
+                          AND u_prog.enrolled_program <> ''
+                          AND mp_access.program_name = u_prog.enrolled_program
+                    )
                 )
             """
-            params.extend([user_id, user_id])
+            params.extend([user_id, user_id, user_id])
 
         if search:
             sql += " AND m.module_name LIKE %s"
@@ -56,10 +66,12 @@ class ModuleRepository:
                    m.module_name,
                    CONCAT(m.module_code, ' ', m.module_name) AS name,
                    m.module_description,
+                   GROUP_CONCAT(DISTINCT mp.program_name ORDER BY mp.program_name SEPARATOR ', ') AS module_programs,
                    GROUP_CONCAT(DISTINCT u.user_name ORDER BY u.user_name SEPARATOR ', ') AS moderator_names
             FROM modules m
             LEFT JOIN module_moderator mm ON mm.module_id = m.module_id
             LEFT JOIN users u ON u.user_id = mm.user_id
+            LEFT JOIN module_program mp ON mp.module_id = m.module_id
             WHERE m.module_id = %s
             GROUP BY m.module_id, m.module_code, m.module_name, m.module_description
             """,
@@ -80,6 +92,21 @@ class ModuleRepository:
         return row is not None
 
     def user_has_module_access(self, module_id, user_id):
+        program_row = db_helper.fetch_one(
+            """
+            SELECT 1
+            FROM module_program mp
+            JOIN users u ON u.user_id = %s
+            WHERE mp.module_id = %s
+              AND u.enrolled_program IS NOT NULL
+              AND u.enrolled_program <> ''
+              AND mp.program_name = u.enrolled_program
+            LIMIT 1
+            """,
+            (user_id, module_id),
+        )
+        if program_row is not None:
+            return True
         row = db_helper.fetch_one(
             """
             SELECT 1
