@@ -1,82 +1,117 @@
 services:
 
-  # ── Web (PHP + Apache) ────────────────────────────────────────────────────
-  web:
+  # ── Discussion frontend (Flask, presentation tier) ────────────────────────
+  # Internet-facing. Renders templates, holds sessions/CSRF, owns no DB driver.
+  # Talks to its backend over the internal "discussion_link" network only.
+  discussion_frontend:
     build:
-      context: ./discussion_website        # root of the web build context
-      dockerfile: docker_files/Dockerfile  # Dockerfile inside discussion_website/
-    ports:
-      - "80:80"
-    environment:
-      DB_HOST: db                          # matches the service name below
-      DB_PORT: "3306"
-      DB_NAME: website
-      DB_USER: root
-      DB_PASS: ""
-    depends_on:
-      db:
-        condition: service_healthy         # wait until MySQL is accepting connections
-    networks:
-      - frontend
-      - backend
-    restart: unless-stopped
-
-  # ── Admin website (PHP + Apache) ─────────────────────────────────────────
-  admin_web:
-    build:
-      context: ./admin_website             # root of the admin build context
-      dockerfile: docker_files/Dockerfile  # Dockerfile inside admin_website/
-    ports:
-      - "8080:80"
-    environment:
-      DB_HOST: db
-      DB_PORT: "3306"
-      DB_USER: root
-      DB_PASS: ""
-    depends_on:
-      db:
-        condition: service_healthy
-    networks:
-      - frontend
-      - backend
-    restart: unless-stopped
-
-  # Flask discussion website (Python + Jinja2)
-  flask_discussion_web:
-    build:
-      context: ./flask_discussion_website
+      context: ./flask_discussion_frontend
       dockerfile: Dockerfile
     ports:
       - "5000:5000"
     environment:
       FLASK_SECRET_KEY: "dev-change-me"
-      DB_HOST: db
+      BACKEND_URL: "http://10.10.1.20:8000"
+      INTERNAL_TOKEN: "dev-internal-token-change-me"
+    volumes:
+      - ./flask_discussion_frontend:/app
+    depends_on:
+      discussion_backend:
+        condition: service_started
+    networks:
+      edge:
+        ipv4_address: 10.10.0.10
+      discussion_link:
+        ipv4_address: 10.10.1.10
+    restart: unless-stopped
+
+  # ── Discussion backend (Flask, logic + data tier) ─────────────────────────
+  # No published ports. Reachable only by discussion_frontend (discussion_link).
+  # Only this tier can reach the database (discussion_data).
+  discussion_backend:
+    build:
+      context: ./flask_discussion_backend
+      dockerfile: Dockerfile
+    environment:
+      FLASK_SECRET_KEY: "dev-change-me"
+      INTERNAL_TOKEN: "dev-internal-token-change-me"
+      DB_HOST: "10.10.3.30"
       DB_PORT: "3306"
       DB_NAME: website
       DB_USER: root
       DB_PASS: ""
     volumes:
-      - ./flask_discussion_website:/app
+      - ./flask_discussion_backend:/app
     depends_on:
       db:
         condition: service_healthy
     networks:
-      - frontend
-      - backend
+      discussion_link:
+        ipv4_address: 10.10.1.20
+      discussion_data:
+        ipv4_address: 10.10.3.20
+    restart: unless-stopped
+
+  # ── Admin frontend (Flask, presentation tier) ─────────────────────────────
+  admin_frontend:
+    build:
+      context: ./flask_admin_frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5001:5001"
+    environment:
+      FLASK_SECRET_KEY: "admin-dev-change-me"
+      BACKEND_URL: "http://10.10.2.20:8000"
+      INTERNAL_TOKEN: "dev-internal-token-change-me"
+    volumes:
+      - ./flask_admin_frontend:/app
+    depends_on:
+      admin_backend:
+        condition: service_started
+    networks:
+      edge:
+        ipv4_address: 10.10.0.11
+      admin_link:
+        ipv4_address: 10.10.2.10
+    restart: unless-stopped
+
+  # ── Admin backend (Flask, logic + data tier) ──────────────────────────────
+  admin_backend:
+    build:
+      context: ./flask_admin_backend
+      dockerfile: Dockerfile
+    environment:
+      FLASK_SECRET_KEY: "admin-dev-change-me"
+      INTERNAL_TOKEN: "dev-internal-token-change-me"
+      DB_HOST: "10.10.4.30"
+      DB_PORT: "3306"
+      ADMIN_DB_NAME: admin
+      SITE_DB_NAME: website
+      DB_USER: root
+      DB_PASS: ""
+    volumes:
+      - ./flask_admin_backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      admin_link:
+        ipv4_address: 10.10.2.20
+      admin_data:
+        ipv4_address: 10.10.4.20
     restart: unless-stopped
 
   # ── Database (MySQL 8) ────────────────────────────────────────────────────
+  # No published ports. Only the two backends share a network with it; neither
+  # frontend can route to it. It holds a distinct static IP on each data network.
   db:
     build:
-      context: ./sql_database              # root of the db build context
-      dockerfile: docker_files/Dockerfile  # Dockerfile inside sql_database/
-    # No ports: mapping — db is unreachable from the host or the internet
+      context: ./sql_database
+      dockerfile: docker_files/Dockerfile
     environment:
       MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
       MYSQL_DATABASE: website
     volumes:
-      # Bind mount: MySQL writes directly to this host folder.
-      # Data survives both "docker compose down" and "docker compose down -v".
       - ./sql_database/mysql_data:/var/lib/mysql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "--silent"]
@@ -84,38 +119,44 @@ services:
       timeout: 5s
       retries: 6
     networks:
-      - backend
-    restart: unless-stopped
-
-  # Flask admin website (Python + Jinja2)
-  flask_admin_web:
-    build:
-      context: ./flask_admin_website
-      dockerfile: Dockerfile
-    ports:
-      - "5001:5001"
-    environment:
-      FLASK_SECRET_KEY: "admin-dev-change-me"
-      DB_HOST: db
-      DB_PORT: "3306"
-      ADMIN_DB_NAME: admin
-      SITE_DB_NAME: website
-      DB_USER: root
-      DB_PASS: ""
-    volumes:
-      - ./flask_admin_website:/app
-    depends_on:
-      db:
-        condition: service_healthy
-    networks:
-      - frontend
-      - backend
+      discussion_data:
+        ipv4_address: 10.10.3.30
+      admin_data:
+        ipv4_address: 10.10.4.30
     restart: unless-stopped
 
 networks:
-  frontend:
-    driver: bridge          # internet-facing; web containers serve HTTP traffic here
-  backend:
+  # Internet-facing: only the frontends attach here (plus their published ports).
+  edge:
     driver: bridge
-    internal: true          # Docker blocks all external routing on this network;
-                            # db has no path to/from the host or the internet
+    ipam:
+      config:
+        - subnet: 10.10.0.0/24
+
+  # Frontend <-> its own backend. internal:true blocks all host/internet routing.
+  discussion_link:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.10.1.0/24
+  admin_link:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.10.2.0/24
+
+  # Backend <-> database. Frontends are not attached, so they cannot reach the DB.
+  discussion_data:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.10.3.0/24
+  admin_data:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.10.4.0/24

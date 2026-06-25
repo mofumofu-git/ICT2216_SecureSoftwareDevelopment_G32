@@ -119,7 +119,7 @@ class FakeReportRepository:
 
 class DiscussionServiceTests(unittest.TestCase):
     def test_create_thread_requires_module_access(self):
-        with project_imports("flask_discussion_website"):
+        with project_imports("flask_discussion_backend"):
             from app.services.threads import ThreadService
 
             thread_repository = FakeThreadRepository()
@@ -134,7 +134,7 @@ class DiscussionServiceTests(unittest.TestCase):
             self.assertEqual(user_repository.point_awards, [])
 
     def test_create_thread_persists_thread_and_awards_one_point(self):
-        with project_imports("flask_discussion_website"):
+        with project_imports("flask_discussion_backend"):
             from app.services.threads import ThreadService
 
             thread_repository = FakeThreadRepository()
@@ -151,7 +151,7 @@ class DiscussionServiceTests(unittest.TestCase):
             self.assertEqual(user_repository.point_awards, [(7, 1)])
 
     def test_delete_thread_allows_owner_or_module_moderator_only(self):
-        with project_imports("flask_discussion_website"):
+        with project_imports("flask_discussion_backend"):
             from app.services.threads import ThreadService
 
             thread_repository = FakeThreadRepository()
@@ -169,7 +169,7 @@ class DiscussionServiceTests(unittest.TestCase):
             self.assertEqual(thread_repository.deleted, (5, 9))
 
     def test_best_answer_can_only_be_selected_by_thread_owner_once(self):
-        with project_imports("flask_discussion_website"):
+        with project_imports("flask_discussion_backend"):
             from app.models import BestAnswer
             from app.services.comments import CommentService
 
@@ -189,7 +189,7 @@ class DiscussionServiceTests(unittest.TestCase):
                 self.assertEqual(service.select_best_answer(5, 3, 7), "already_selected")
 
     def test_report_submission_rejects_duplicates_and_saves_valid_report(self):
-        with project_imports("flask_discussion_website"):
+        with project_imports("flask_discussion_backend"):
             from app.services.reports import ReportService
 
             repository = FakeReportRepository()
@@ -203,7 +203,7 @@ class DiscussionServiceTests(unittest.TestCase):
             self.assertEqual(repository.inserted_report, ("thread", 5, 7, "Spam"))
 
     def test_report_dismissal_requires_moderator_target(self):
-        with project_imports("flask_discussion_website"):
+        with project_imports("flask_discussion_backend"):
             from app.services.reports import ReportService
 
             repository = FakeReportRepository()

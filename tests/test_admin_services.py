@@ -123,7 +123,7 @@ class FakeUserService:
 
 class AdminServiceTests(unittest.TestCase):
     def test_create_user_requires_programme_and_cohort(self):
-        with project_imports("flask_admin_website"):
+        with project_imports("flask_admin_backend"):
             from app.services.users import UserService
 
             service = UserService(FakeUserRepository())
@@ -139,7 +139,7 @@ class AdminServiceTests(unittest.TestCase):
                 )
 
     def test_create_user_builds_user_model_and_hashes_password(self):
-        with project_imports("flask_admin_website"):
+        with project_imports("flask_admin_backend"):
             from app.services.users import UserService
 
             repository = FakeUserRepository()
@@ -163,7 +163,7 @@ class AdminServiceTests(unittest.TestCase):
             self.assertNotEqual(repository.inserted_user.user_password_hash, "password123")
 
     def test_update_user_details_updates_existing_user_model(self):
-        with project_imports("flask_admin_website"):
+        with project_imports("flask_admin_backend"):
             from app.services.users import UserService
 
             repository = FakeUserRepository()
@@ -184,7 +184,7 @@ class AdminServiceTests(unittest.TestCase):
             self.assertEqual(repository.updated_user.cohort, "2025")
 
     def test_module_access_assignments_only_allow_active_users(self):
-        with project_imports("flask_admin_website"):
+        with project_imports("flask_admin_backend"):
             from app.services.modules import ModuleService
 
             repository = FakeModuleRepository()
@@ -197,7 +197,7 @@ class AdminServiceTests(unittest.TestCase):
                 service.update_module_access_users(1, [2])
 
     def test_module_moderator_assignments_only_allow_active_moderators(self):
-        with project_imports("flask_admin_website"):
+        with project_imports("flask_admin_backend"):
             from app.services.modules import ModuleService
 
             repository = FakeModuleRepository()

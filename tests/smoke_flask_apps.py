@@ -54,7 +54,7 @@ def extract_csrf_token(response) -> str:
 
 class FlaskAppSmokeTests(unittest.TestCase):
     def test_discussion_website_registers_expected_routes(self) -> None:
-        flask_app = load_flask_app("flask_discussion_website")
+        flask_app = load_flask_app("flask_discussion_frontend")
         assert_routes(
             flask_app,
             {
@@ -71,7 +71,7 @@ class FlaskAppSmokeTests(unittest.TestCase):
         assert_login_page_renders(flask_app)
 
     def test_discussion_security_controls(self) -> None:
-        flask_app = load_flask_app("flask_discussion_website")
+        flask_app = load_flask_app("flask_discussion_frontend")
         client = flask_app.test_client()
 
         login_page = client.get("/login")
@@ -107,7 +107,7 @@ class FlaskAppSmokeTests(unittest.TestCase):
         self.assertIn("/login", expired.headers["Location"])
 
     def test_admin_website_registers_expected_routes(self) -> None:
-        flask_app = load_flask_app("flask_admin_website")
+        flask_app = load_flask_app("flask_admin_frontend")
         assert_routes(
             flask_app,
             {
@@ -123,7 +123,7 @@ class FlaskAppSmokeTests(unittest.TestCase):
         assert_login_page_renders(flask_app)
 
     def test_admin_security_controls(self) -> None:
-        flask_app = load_flask_app("flask_admin_website")
+        flask_app = load_flask_app("flask_admin_frontend")
         client = flask_app.test_client()
 
         login_page = client.get("/login")
