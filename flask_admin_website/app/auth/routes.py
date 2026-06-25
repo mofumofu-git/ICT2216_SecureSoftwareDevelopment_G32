@@ -1,9 +1,8 @@
-from flask import Blueprint, redirect, render_template, request, session, url_for
+from flask import Blueprint, redirect, render_template, request, url_for
 
 from .services import auth_service
-from .session import current_admin
-from ..security_controls import LAST_ACTIVITY_KEY, rate_limiter
-import time
+from .session import current_admin, end_admin_session, start_admin_session
+from ..security_controls import rate_limiter
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -24,12 +23,7 @@ def login():
 
         try:
             admin = auth_service.authenticate_admin(email, password)
-            session.clear()
-            session.permanent = True
-            session["admin_id"] = int(admin.admin_id)
-            session["admin_email"] = admin.admin_email
-            session["admin_name"] = admin.admin_name
-            session[LAST_ACTIVITY_KEY] = int(time.time())
+            start_admin_session(admin)
             rate_limiter.clear(limit_key)
             return redirect(url_for("main.dashboard"))
         except ValueError as exc:
@@ -39,7 +33,7 @@ def login():
     return render_template("login.html", error=error)
 
 
-@auth_bp.route("/logout")
+@auth_bp.route("/logout", methods=("POST",))
 def logout():
-    session.clear()
+    end_admin_session()
     return redirect(url_for("auth.login"))

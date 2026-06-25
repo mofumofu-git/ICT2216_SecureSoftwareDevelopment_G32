@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from email.message import EmailMessage
 
 from ..dao.user_repository import UserRepository
+from ..security_utils.validation import normalize_email, normalize_text, validate_password
 from ..models import User
 from ..security import hash_password, verify_password
 
@@ -15,9 +16,18 @@ class AuthService:
         self.user_repository = user_repository or UserRepository()
 
     def get_user_by_email(self, email):
+        try:
+            email = normalize_email(email)
+        except ValueError:
+            return None
         return self.user_repository.find_by_email(email)
 
     def create_user(self, email, password, name, enrolled_program, cohort):
+        email = normalize_email(email)
+        name = normalize_text(name, "Name", 64)
+        enrolled_program = normalize_text(enrolled_program, "Program", 64)
+        cohort = normalize_text(cohort, "Cohort", 32)
+        validate_password(password)
         user = User(
             user_email=email,
             user_password=hash_password(password),
@@ -35,7 +45,7 @@ class AuthService:
         if user is None or not verify_password(user["user_password"], password):
             raise ValueError("Invalid email or password.")
         if user.get("account_status") != "active":
-            raise ValueError("This account is disabled.")
+            raise ValueError("Invalid email or password.")
         return user
 
     def create_password_reset(self, email, base_url):
@@ -57,8 +67,7 @@ class AuthService:
             raise ValueError("Invalid reset link.")
         if not password or not confirm_password:
             raise ValueError("Please complete all password fields.")
-        if len(password) > 64:
-            raise ValueError("Password must be 64 characters or fewer.")
+        validate_password(password)
         if password != confirm_password:
             raise ValueError("Passwords do not match.")
 

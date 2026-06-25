@@ -8,6 +8,8 @@ class ReportRepository:
         self.comment_repository = comment_repository or CommentRepository()
 
     def target_exists(self, target_type, target_id):
+        if target_type not in {"thread", "comment"}:
+            raise ValueError("Invalid report target.")
         target_table = "threads" if target_type == "thread" else "comments"
         target_pk = "thread_id" if target_type == "thread" else "comment_id"
         row = db_helper.fetch_one(
@@ -16,7 +18,38 @@ class ReportRepository:
         )
         return row is not None
 
+    def find_target_context(self, target_type, target_id):
+        if target_type == "thread":
+            return db_helper.fetch_one(
+                """
+                SELECT th.thread_id AS target_id, top.module_id
+                FROM threads th
+                JOIN topics top ON top.topic_id = th.topic_id
+                WHERE th.thread_id = %s
+                  AND th.is_deleted = 0
+                LIMIT 1
+                """,
+                (target_id,),
+            )
+        if target_type == "comment":
+            return db_helper.fetch_one(
+                """
+                SELECT c.comment_id AS target_id, top.module_id
+                FROM comments c
+                JOIN threads th ON th.thread_id = c.thread_id
+                JOIN topics top ON top.topic_id = th.topic_id
+                WHERE c.comment_id = %s
+                  AND th.is_deleted = 0
+                  AND c.is_deleted = 0
+                LIMIT 1
+                """,
+                (target_id,),
+            )
+        return None
+
     def pending_report_exists(self, target_type, target_id, reporter_id):
+        if target_type not in {"thread", "comment"}:
+            raise ValueError("Invalid report target.")
         target_pk = "thread_id" if target_type == "thread" else "comment_id"
         report_table = "thread_reports" if target_type == "thread" else "comment_reports"
         row = db_helper.fetch_one(
@@ -33,6 +66,8 @@ class ReportRepository:
         return row is not None
 
     def insert_report(self, target_type, target_id, reporter_id, reason):
+        if target_type not in {"thread", "comment"}:
+            raise ValueError("Invalid report target.")
         target_pk = "thread_id" if target_type == "thread" else "comment_id"
         report_table = "thread_reports" if target_type == "thread" else "comment_reports"
         return db_helper.execute(

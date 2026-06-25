@@ -7,9 +7,11 @@ from html import escape
 from flask import abort, redirect, render_template, request, session, url_for
 from markupsafe import Markup
 
+from .auth.session import SESSION_LAST_ACTIVITY_KEY, validate_authenticated_session
+
 
 CSRF_SESSION_KEY = "csrf_token"
-LAST_ACTIVITY_KEY = "_last_activity"
+LAST_ACTIVITY_KEY = SESSION_LAST_ACTIVITY_KEY
 SESSION_TIMEOUT_SECONDS = 30 * 60
 
 
@@ -52,26 +54,29 @@ def verify_csrf_token():
 
 
 def register_security_controls(app, login_endpoint, session_key):
-    app.permanent_session_lifetime = timedelta(seconds=SESSION_TIMEOUT_SECONDS)
+    idle_timeout_seconds = int(app.config.get("SESSION_IDLE_TIMEOUT_SECONDS", SESSION_TIMEOUT_SECONDS))
+    app.permanent_session_lifetime = timedelta(seconds=idle_timeout_seconds)
 
     @app.before_request
     def enforce_security_controls():
         if request.endpoint == "static":
             return None
 
+        session_status = validate_authenticated_session(idle_timeout_seconds)
+        if session_status in {"invalid", "expired"} and request.endpoint != login_endpoint:
+            return redirect(url_for(login_endpoint))
+
         if request.method == "POST":
             verify_csrf_token()
 
-        if session.get(session_key):
-            now = int(time.time())
-            last_activity = int(session.get(LAST_ACTIVITY_KEY, now))
-            if now - last_activity > SESSION_TIMEOUT_SECONDS:
-                session.clear()
-                return redirect(url_for(login_endpoint))
-            session.permanent = True
-            session[LAST_ACTIVITY_KEY] = now
-
         return None
+
+    @app.after_request
+    def add_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        return response
 
     @app.context_processor
     def inject_security_helpers():

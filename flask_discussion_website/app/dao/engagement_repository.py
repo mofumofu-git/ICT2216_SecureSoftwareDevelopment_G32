@@ -3,6 +3,8 @@ from ..db import db_helper
 
 class EngagementRepository:
     def toggle_like(self, target_type, target_id, voter_id):
+        if target_type not in {"thread", "comment"}:
+            raise ValueError("Invalid vote target.")
         target_table = "threads" if target_type == "thread" else "comments"
         target_pk = "thread_id" if target_type == "thread" else "comment_id"
         like_table = "thread_likes" if target_type == "thread" else "comment_likes"
@@ -15,7 +17,7 @@ class EngagementRepository:
                     SELECT user_id
                     FROM {target_table}
                     WHERE {target_pk} = %s
-                      {"AND is_deleted = 0" if target_type == "thread" else ""}
+                      AND is_deleted = 0
                     """,
                     (target_id,),
                 )

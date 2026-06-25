@@ -1,4 +1,5 @@
 from ..dao.admin_repository import AdminRepository
+from ..security_utils.validation import normalize_email, normalize_text, validate_password
 from ..security import hash_password, verify_password
 
 
@@ -12,12 +13,8 @@ class AccountService:
     def update_admin_profile_details(self, admin_id, name, email):
         if not name or not email:
             raise ValueError("Name and email are required.")
-        if len(name) > 64:
-            raise ValueError("Name must be 64 characters or fewer.")
-        if len(email) > 64:
-            raise ValueError("Email must be 64 characters or fewer.")
-        if "@" not in email:
-            raise ValueError("Please enter a valid email address.")
+        name = normalize_text(name, "Name", 64)
+        email = normalize_email(email)
         if self.admin_repository.name_exists_for_other_admin(name, admin_id):
             raise ValueError("Another admin already uses that name.")
         if self.admin_repository.email_exists_for_other_admin(email, admin_id):
@@ -41,8 +38,7 @@ class AccountService:
             raise ValueError("Admin account not found.")
         if not verify_password(admin.admin_password, current_password):
             raise ValueError("Current password is incorrect.")
-        if len(new_password) > 64:
-            raise ValueError("Password must be 64 characters or fewer.")
+        validate_password(new_password)
         if new_password != confirm_password:
             raise ValueError("New passwords do not match.")
 

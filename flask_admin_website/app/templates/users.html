@@ -35,7 +35,7 @@
                     </div>
                     <div class="form-group">
                         <label for="cohort">Cohort</label>
-                        <input type="text" id="cohort" name="cohort" maxlength="16" required>
+                        <input type="text" id="cohort" name="cohort" maxlength="32" required>
                     </div>
                 </div>
 
@@ -148,7 +148,7 @@
                         </div>
                         <div class="form-group">
                             <label for="edit_cohort_{{ user.user_id }}">Cohort</label>
-                            <input type="text" id="edit_cohort_{{ user.user_id }}" name="cohort" value="{{ user.cohort }}" maxlength="16" required>
+                            <input type="text" id="edit_cohort_{{ user.user_id }}" name="cohort" value="{{ user.cohort }}" maxlength="32" required>
                         </div>
                         <div class="modal-actions">
                             <button type="button" class="btn-action" onclick="closeModal('edit-user-{{ user.user_id }}')">Cancel</button>

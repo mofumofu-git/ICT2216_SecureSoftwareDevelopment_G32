@@ -33,6 +33,9 @@ class FakeModuleService:
         self.access = access or set()
         self.moderators = moderators or set()
 
+    def get_module(self, module_id):
+        return {"id": int(module_id), "name": "Secure Software Development"} if int(module_id) == 10 else None
+
     def user_has_module_access(self, module_id, user_id):
         return (int(module_id), int(user_id)) in self.access
 
@@ -41,8 +44,26 @@ class FakeModuleService:
 
 
 class FakeTopicRepository:
+    def __init__(self):
+        from app.models import Topic
+
+        self.topic = Topic(id=2, module_id=10, user_id=7, name="Original")
+        self.inserted_topic = None
+        self.updated_topic = None
+        self.deleted_topic_id = None
+
     def find_by_id(self, topic_id):
-        return {"id": topic_id, "module_id": 10}
+        return self.topic if int(topic_id) == self.topic.id else None
+
+    def insert(self, topic):
+        self.inserted_topic = topic
+        return 123
+
+    def update(self, topic):
+        self.updated_topic = topic
+
+    def delete_graph(self, topic_id):
+        self.deleted_topic_id = topic_id
 
 
 class FakeThreadRepository:
@@ -96,6 +117,7 @@ class FakeCommentRepository:
 class FakeReportRepository:
     def __init__(self):
         self.target_exists_value = True
+        self.target_context = {"target_id": 5, "module_id": 10}
         self.pending_report_exists_value = False
         self.inserted_report = None
         self.report_target = None
@@ -103,6 +125,9 @@ class FakeReportRepository:
 
     def target_exists(self, target_type, target_id):
         return self.target_exists_value
+
+    def find_target_context(self, target_type, target_id):
+        return self.target_context
 
     def pending_report_exists(self, target_type, target_id, reporter_id):
         return self.pending_report_exists_value
@@ -118,6 +143,54 @@ class FakeReportRepository:
 
 
 class DiscussionServiceTests(unittest.TestCase):
+    def test_student_cannot_create_topic_without_module_moderator_assignment(self):
+        with project_imports("flask_discussion_website"):
+            from app.services.topics import TopicService
+
+            topic_repository = FakeTopicRepository()
+            service = TopicService(topic_repository)
+
+            with patch("app.services.topics.module_service", FakeModuleService(access={(10, 7)})):
+                result = service.create_topic(10, 7, "Announcements")
+
+            self.assertEqual(result, "forbidden")
+            self.assertIsNone(topic_repository.inserted_topic)
+
+    def test_moderator_can_create_topic_in_assigned_module(self):
+        with project_imports("flask_discussion_website"):
+            from app.services.topics import TopicService
+
+            topic_repository = FakeTopicRepository()
+            service = TopicService(topic_repository)
+
+            with patch(
+                "app.services.topics.module_service",
+                FakeModuleService(access={(10, 9)}, moderators={(10, 9)}),
+            ):
+                result = service.create_topic(10, 9, "Announcements")
+
+            self.assertEqual(result, 123)
+            self.assertEqual(topic_repository.inserted_topic.module_id, 10)
+            self.assertEqual(topic_repository.inserted_topic.user_id, 9)
+
+    def test_topic_update_requires_owner_and_module_access(self):
+        with project_imports("flask_discussion_website"):
+            from app.services.topics import TopicService
+
+            topic_repository = FakeTopicRepository()
+            service = TopicService(topic_repository)
+
+            with patch("app.services.topics.module_service", FakeModuleService()):
+                self.assertEqual(service.update_topic(2, 7, "Updated"), "forbidden")
+
+            with patch("app.services.topics.module_service", FakeModuleService(access={(10, 8)})):
+                self.assertEqual(service.update_topic(2, 8, "Updated"), "forbidden")
+
+            with patch("app.services.topics.module_service", FakeModuleService(access={(10, 7)})):
+                self.assertEqual(service.update_topic(2, 7, "Updated"), "updated")
+
+            self.assertEqual(topic_repository.updated_topic.name, "Updated")
+
     def test_create_thread_requires_module_access(self):
         with project_imports("flask_discussion_website"):
             from app.services.threads import ThreadService
@@ -150,6 +223,28 @@ class DiscussionServiceTests(unittest.TestCase):
             self.assertEqual(thread_repository.inserted_thread.title, "Question")
             self.assertEqual(user_repository.point_awards, [(7, 1)])
 
+    def test_thread_input_validation_rejects_control_characters(self):
+        with project_imports("flask_discussion_website"):
+            from app.services.threads import ThreadService
+
+            thread_repository = FakeThreadRepository()
+            user_repository = FakeUserRepository()
+            service = ThreadService(thread_repository, user_repository, FakeTopicRepository())
+
+            with patch("app.services.threads.module_service", FakeModuleService(access={(10, 7)})):
+                result = service.create_thread(2, 7, "Bad\x00Title", "Body")
+
+            self.assertEqual(result, "invalid")
+            self.assertIsNone(thread_repository.inserted_thread)
+            self.assertEqual(user_repository.point_awards, [])
+
+    def test_search_query_length_is_bounded(self):
+        with project_imports("flask_discussion_website"):
+            from app.security_utils.validation import normalize_search_query
+
+            with self.assertRaisesRegex(ValueError, "Search query"):
+                normalize_search_query("x" * 101)
+
     def test_delete_thread_allows_owner_or_module_moderator_only(self):
         with project_imports("flask_discussion_website"):
             from app.services.threads import ThreadService
@@ -158,6 +253,12 @@ class DiscussionServiceTests(unittest.TestCase):
             service = ThreadService(thread_repository, FakeUserRepository(), FakeTopicRepository())
 
             with patch("app.services.threads.module_service", FakeModuleService(access={(10, 9)})):
+                self.assertEqual(service.delete_thread(5, 9), "forbidden")
+
+            with patch(
+                "app.services.threads.module_service",
+                FakeModuleService(access={(10, 9)}, moderators={(11, 9)}),
+            ):
                 self.assertEqual(service.delete_thread(5, 9), "forbidden")
 
             with patch(
@@ -195,11 +296,16 @@ class DiscussionServiceTests(unittest.TestCase):
             repository = FakeReportRepository()
             service = ReportService(repository)
 
+            with patch("app.services.reports.module_service", FakeModuleService()):
+                self.assertEqual(service.submit_report("thread", 5, 7, "Spam"), "forbidden")
+
             repository.pending_report_exists_value = True
-            self.assertEqual(service.submit_report("thread", 5, 7, "Spam"), "duplicate")
+            with patch("app.services.reports.module_service", FakeModuleService(access={(10, 7)})):
+                self.assertEqual(service.submit_report("thread", 5, 7, "Spam"), "duplicate")
 
             repository.pending_report_exists_value = False
-            self.assertEqual(service.submit_report("thread", 5, 7, "Spam"), "created")
+            with patch("app.services.reports.module_service", FakeModuleService(access={(10, 7)})):
+                self.assertEqual(service.submit_report("thread", 5, 7, "Spam"), "created")
             self.assertEqual(repository.inserted_report, ("thread", 5, 7, "Spam"))
 
     def test_report_dismissal_requires_moderator_target(self):

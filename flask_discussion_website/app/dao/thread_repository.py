@@ -1,4 +1,5 @@
 from ..db import db_helper
+from ..security_utils.validation import sql_like_contains
 from ..models import Thread
 
 
@@ -40,8 +41,8 @@ class ThreadRepository:
             sql += " AND t.topic_id = %s"
             params.append(topic_id)
         if search:
-            sql += " AND (t.thread_name LIKE %s OR t.thread_contents LIKE %s)"
-            like = f"%{search}%"
+            sql += " AND (t.thread_name LIKE %s ESCAPE '\\\\' OR t.thread_contents LIKE %s ESCAPE '\\\\')"
+            like = sql_like_contains(search)
             params.extend([like, like])
         if filter_by == "mine" and user_id is not None:
             sql += " AND t.user_id = %s"
