@@ -105,6 +105,17 @@ a:hover {
     color: #fecdca;
 }
 
+.nav-logout-form {
+    margin: 0;
+}
+
+.nav-logout-button {
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+}
+
 .admin-name {
     border-left: 1px solid rgb(255 255 255 / 0.18);
     color: #aeb8c7;

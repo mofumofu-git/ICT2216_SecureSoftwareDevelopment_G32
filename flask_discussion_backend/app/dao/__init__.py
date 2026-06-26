@@ -1,1 +1,1 @@
-"""Data access repositories for the Flask discussion website."""
+"""Data access repositories for the Flask discussion backend."""
