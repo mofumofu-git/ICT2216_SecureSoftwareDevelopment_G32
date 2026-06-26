@@ -38,6 +38,13 @@ body {
     letter-spacing: 0;
 }
 
+button,
+input,
+select,
+textarea {
+    max-width: 100%;
+}
+
 a {
     color: var(--color-primary);
     text-decoration: none;
@@ -55,6 +62,7 @@ a:hover {
 }
 
 .header-inner {
+    position: relative;
     max-width: 1440px;
     margin: 0 auto;
     padding: 0.95rem 1.5rem;
@@ -83,6 +91,36 @@ a:hover {
     flex-wrap: wrap;
     gap: 0.55rem;
     justify-content: flex-end;
+}
+
+.menu-toggle {
+    align-items: center;
+    background: rgb(255 255 255 / 0.08);
+    border: 1px solid rgb(255 255 255 / 0.16);
+    border-radius: 10px;
+    color: #fff;
+    cursor: pointer;
+    display: none;
+    flex-direction: column;
+    gap: 0.25rem;
+    height: 2.5rem;
+    justify-content: center;
+    margin-left: auto;
+    padding: 0;
+    width: 2.5rem;
+}
+
+.menu-toggle span {
+    background: currentColor;
+    border-radius: 999px;
+    display: block;
+    height: 2px;
+    width: 1.15rem;
+}
+
+.menu-toggle:hover,
+.menu-toggle[aria-expanded="true"] {
+    background: rgb(255 255 255 / 0.14);
 }
 
 .nav-link {
@@ -120,6 +158,7 @@ a:hover {
 .container {
     max-width: 1120px;
     margin: 0 auto;
+    width: 100%;
 }
 
 h1 {
@@ -152,6 +191,7 @@ h2 {
 
 .card {
     padding: 1.75rem;
+    max-width: 100%;
 }
 
 .card:hover,
@@ -397,6 +437,7 @@ input[type="checkbox"] {
 .table-scroll {
     max-width: 100%;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
 .data-table thead {
@@ -620,33 +661,174 @@ input[type="checkbox"] {
     text-align: center;
 }
 
-@media (max-width: 800px) {
-    .header-inner {
+/* Error page */
+.page-shell {
+    align-items: center;
+    display: flex;
+    justify-content: center;
+    min-height: calc(100vh - 122px);
+    padding: 2rem 1rem;
+}
+
+.admin-card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
+    max-width: 520px;
+    padding: 1.75rem;
+    width: 100%;
+}
+
+.eyebrow {
+    color: var(--color-primary);
+    font-size: 0.78rem;
+    font-weight: 750;
+    letter-spacing: 0.08em;
+    margin: 0 0 0.45rem;
+    text-transform: uppercase;
+}
+
+@media (max-width: 900px) {
+    .page-main {
+        padding: 1.5rem 1rem 4rem;
+    }
+
+    .container {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .container > .data-table {
+        min-width: 760px;
+    }
+
+    .card form > div[style*="display:grid"] {
+        grid-template-columns: 1fr !important;
+        gap: 0 !important;
+    }
+
+    .section-heading-row {
         align-items: flex-start;
         flex-direction: column;
     }
 
+    .section-heading-row .btn,
+    .quick-links .btn {
+        width: 100%;
+    }
+
+    .quick-links {
+        flex-direction: column;
+    }
+}
+
+@media (max-width: 900px) {
+    .header-inner {
+        align-items: center;
+        flex-direction: row;
+    }
+
     .header-nav {
+        align-items: stretch;
+        background: #1d2939;
+        border: 1px solid rgb(255 255 255 / 0.12);
+        border-radius: 0 0 10px 10px;
+        box-shadow: 0 18px 40px -24px rgb(0 0 0 / 0.75);
+        display: none;
+        flex-direction: column;
+        gap: 0.25rem;
+        left: 0;
+        padding: 0.65rem;
+        position: absolute;
+        right: 0;
+        top: 100%;
+        z-index: 20;
+    }
+
+    .header-nav.is-open {
+        display: flex;
+    }
+
+    .menu-toggle {
+        display: inline-flex;
+    }
+
+    .nav-link,
+    .admin-name {
+        border-radius: 8px;
+        display: flex;
         justify-content: flex-start;
+        margin: 0;
+        padding: 0.7rem 0.85rem;
+        text-align: left;
+        width: 100%;
     }
 
     .admin-name {
+        border-bottom: 1px solid rgb(255 255 255 / 0.28);
         border-left: 0;
-        margin-left: 0;
-        padding-left: 0;
+        border-radius: 0;
+        margin-bottom: 0.35rem;
+        order: -1;
+        padding-bottom: 0.95rem;
+        padding-left: 0.85rem;
     }
 }
 
 @media (max-width: 600px) {
+    .header-inner {
+        padding: 0.85rem 1rem;
+    }
+
+    .logo {
+        font-size: 1.1rem;
+    }
+
+    .admin-name {
+        overflow-wrap: anywhere;
+    }
+
     .page-main {
         padding: 1rem 1rem 4rem;
     }
 
+    h1 {
+        font-size: 1.45rem;
+    }
+
+    h2 {
+        font-size: 1.05rem;
+    }
+
+    .card,
+    .admin-card {
+        padding: 1.15rem;
+    }
+
+    .login-wrapper {
+        align-items: flex-start;
+        min-height: calc(100vh - 96px);
+        padding: 1.25rem 1rem;
+    }
+
     .stat-grid {
-        grid-template-columns: repeat(2, 1fr);
+        gap: 0.75rem;
+        grid-template-columns: 1fr;
+        margin: 1rem 0 1.5rem;
+    }
+
+    .stat-card {
+        padding: 1rem 0.85rem;
+    }
+
+    .stat-value {
+        font-size: 1.65rem;
     }
 
     .data-table {
+        font-size: 0.82rem;
         white-space: nowrap;
     }
 
@@ -657,5 +839,75 @@ input[type="checkbox"] {
 
     .account-grid {
         grid-template-columns: 1fr;
+    }
+
+    .modal-backdrop {
+        align-items: flex-start;
+        overflow-y: auto;
+        padding: 0.75rem;
+    }
+
+    .modal-panel {
+        padding: 1.15rem;
+    }
+
+    .modal-actions {
+        align-items: stretch;
+        flex-direction: column-reverse;
+    }
+
+    .modal-actions .btn,
+    .modal-actions .btn-action {
+        width: 100%;
+    }
+
+    .action-cell {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .action-cell form,
+    .action-cell .btn-action,
+    .action-cell .btn-danger-sm {
+        width: 100%;
+    }
+
+    .action-cell-vertical {
+        max-width: none;
+        min-width: 0;
+        width: 100%;
+    }
+
+    [style*="max-width:420px"],
+    [style*="max-width:640px"],
+    [style*="max-width:260px"],
+    [style*="max-width:220px"] {
+        max-width: 100% !important;
+    }
+
+    [style*="min-width:150px"],
+    [style*="min-width:140px"] {
+        min-width: 0 !important;
+    }
+
+    [style*="white-space:nowrap"] {
+        white-space: normal !important;
+    }
+
+    [style*="margin-left:auto"] {
+        margin-left: 0 !important;
+    }
+}
+
+@media (max-width: 420px) {
+    .btn,
+    .btn-action,
+    .btn-danger-sm {
+        width: 100%;
+    }
+
+    .data-table th,
+    .data-table td {
+        padding: 0.6rem 0.5rem;
     }
 }

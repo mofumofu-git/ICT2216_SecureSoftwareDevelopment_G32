@@ -11,7 +11,12 @@
     <div class="header-inner">
         <a class="logo" href="{{ url_for('main.dashboard') if current_admin else url_for('auth.login') }}">CourseDiscuss Admin</a>
         {% if current_admin %}
-        <nav class="header-nav" aria-label="Admin navigation">
+        <button type="button" class="menu-toggle" aria-label="Toggle navigation" aria-controls="admin-navigation" aria-expanded="false" onclick="toggleNavigation(this)">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+        <nav class="header-nav" id="admin-navigation" aria-label="Admin navigation">
             <a href="{{ url_for('main.dashboard') }}" class="nav-link">Dashboard</a>
             <a href="{{ url_for('main.modules') }}" class="nav-link">Modules</a>
             <a href="{{ url_for('main.users') }}" class="nav-link">Users</a>
@@ -39,9 +44,38 @@ function closeModal(id) {
     if (modal) modal.hidden = true;
 }
 
+function closeNavigation() {
+    const nav = document.getElementById("admin-navigation");
+    const toggle = document.querySelector(".menu-toggle");
+    if (nav) nav.classList.remove("is-open");
+    if (toggle) toggle.setAttribute("aria-expanded", "false");
+}
+
+function toggleNavigation(button) {
+    const nav = document.getElementById(button.getAttribute("aria-controls"));
+    if (!nav) return;
+
+    const shouldOpen = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded", String(shouldOpen));
+    nav.classList.toggle("is-open", shouldOpen);
+}
+
 document.addEventListener("click", (event) => {
     if (event.target.classList.contains("modal-backdrop")) {
         event.target.hidden = true;
+    }
+
+    if (
+        !event.target.closest(".site-header") &&
+        document.getElementById("admin-navigation")?.classList.contains("is-open")
+    ) {
+        closeNavigation();
+    }
+});
+
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+        closeNavigation();
     }
 });
 </script>
