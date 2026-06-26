@@ -1,4 +1,4 @@
-from flask import render_template, request
+from flask import current_app, render_template, request
 
 from . import main_bp
 from ..auth import login_required
@@ -26,8 +26,9 @@ def users():
                 success = f'User "{name}" created successfully.'
             except ValueError as exc:
                 error = str(exc)
-            except Exception as exc:
-                error = f"Could not create user: {exc}"
+            except Exception:
+                current_app.logger.exception("Admin user creation failed")
+                error = "Could not create user. Please try again."
 
         elif action == "set_role":
             user_id = _form_int("user_id")
@@ -37,8 +38,9 @@ def users():
                 success = "User role updated."
             except ValueError as exc:
                 error = str(exc)
-            except Exception as exc:
-                error = f"Could not update user role: {exc}"
+            except Exception:
+                current_app.logger.exception("Admin user role update failed")
+                error = "Could not update user role. Please try again."
 
         elif action == "update_details":
             user_id = _form_int("user_id")
@@ -51,8 +53,9 @@ def users():
                 success = "User details updated."
             except ValueError as exc:
                 error = str(exc)
-            except Exception as exc:
-                error = f"Could not update user details: {exc}"
+            except Exception:
+                current_app.logger.exception("Admin user detail update failed")
+                error = "Could not update user details. Please try again."
 
         elif action == "set_status":
             user_id = _form_int("user_id")
@@ -62,8 +65,9 @@ def users():
                 success = "User account status updated."
             except ValueError as exc:
                 error = str(exc)
-            except Exception as exc:
-                error = f"Could not update account status: {exc}"
+            except Exception:
+                current_app.logger.exception("Admin user status update failed")
+                error = "Could not update account status. Please try again."
 
         elif action == "delete":
             user_id = _form_int("user_id")
@@ -72,8 +76,9 @@ def users():
                 success = "User deleted."
             except ValueError as exc:
                 error = str(exc)
-            except Exception as exc:
-                error = f"Could not delete user: {exc}"
+            except Exception:
+                current_app.logger.exception("Admin user deletion failed")
+                error = "Could not delete user. Please try again."
 
     return render_template(
         "users.html",

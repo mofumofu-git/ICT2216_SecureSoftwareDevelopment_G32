@@ -34,6 +34,7 @@ class ContributionSummary(RecordMixin):
 class UserSessionStatus(RecordMixin):
     points_count: int = 0
     account_status: str = "active"
+    is_moderator: int | bool = 0
 
 
 @dataclass

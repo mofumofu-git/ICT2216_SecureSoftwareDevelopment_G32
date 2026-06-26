@@ -6,6 +6,7 @@ from decimal import Decimal
 from flask import Blueprint, abort, current_app, jsonify, request
 
 from .auth.services import auth_service
+from .dao.admin_repository import AdminRepository
 from .services.account import account_service
 from .services.dashboard import dashboard_service
 from .services.modules import module_service
@@ -16,6 +17,7 @@ rpc_bp = Blueprint("rpc", __name__)
 REGISTRY = {
     "auth_service": auth_service,
     "account_service": account_service,
+    "admin_repository": AdminRepository(),
     "dashboard_service": dashboard_service,
     "module_service": module_service,
     "user_service": user_service,

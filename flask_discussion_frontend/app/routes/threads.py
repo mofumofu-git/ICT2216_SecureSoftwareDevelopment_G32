@@ -21,7 +21,7 @@ def thread(thread_id):
     error = ""
     if request.method == "POST":
         body = request.form.get("body", "").strip()
-        reply_to_id = int(request.form.get("reply_to_id", "0") or 0)
+        reply_to_id = _form_int("reply_to_id")
 
         if not body or len(body) > 2048:
             error = "Comment is required and must be 2048 characters or fewer."
@@ -163,7 +163,7 @@ def edit_comment_route(thread_id, comment_id):
 def like(thread_id):
     user = current_user()
     target_type = request.form.get("target_type", "")
-    target_id = int(request.form.get("target_id", "0") or 0)
+    target_id = _form_int("target_id")
 
     if target_type not in {"thread", "comment"} or target_id <= 0:
         abort(400)
@@ -195,7 +195,7 @@ def like(thread_id):
 def report(thread_id):
     user = current_user()
     target_type = request.form.get("target_type", "")
-    target_id = int(request.form.get("target_id", "0") or 0)
+    target_id = _form_int("target_id")
     reason = request.form.get("reason", "").strip()
 
     if target_type not in {"thread", "comment"} or target_id <= 0:
@@ -217,6 +217,10 @@ def report(thread_id):
     result = report_service.submit_report(target_type, target_id, user["id"], reason)
     if result == "not_found":
         abort(404)
+    if result == "forbidden":
+        abort(403)
+    if result == "invalid":
+        abort(400)
 
     anchor = "#replies"
     if target_type == "comment":
@@ -244,3 +248,10 @@ def select_best_answer(thread_id, comment_id):
         abort(400)
 
     return redirect(url_for("main.thread", thread_id=thread_id) + f"#comment-{comment_id}")
+
+
+def _form_int(field_name):
+    try:
+        return int(request.form.get(field_name, "0") or 0)
+    except (TypeError, ValueError):
+        abort(400)
