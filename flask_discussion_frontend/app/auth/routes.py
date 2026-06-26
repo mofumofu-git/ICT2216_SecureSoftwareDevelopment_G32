@@ -57,21 +57,23 @@ def forgot_password():
 
     error = ""
     success = ""
-    reset_url = ""
     if request.method == "POST":
         email = request.form.get("email", "").strip()
         limit_key = f"discussion-reset-request:{request.remote_addr}:{email.lower()}"
         if rate_limiter.is_limited(limit_key, limit=3, window_seconds=60 * 60):
             error = "Too many password reset requests. Please try again later."
-            return render_template("forgot_password.html", error=error, success=success, reset_url=reset_url), 429
+            return render_template("forgot_password.html", error=error, success=success), 429
         if not email:
             error = "Please enter your email."
         else:
             rate_limiter.record(limit_key)
-            reset_url = auth_service.create_password_reset(email, request.host_url)
-            success = "If that email is registered, a reset link has been sent."
+            try:
+                auth_service.create_password_reset(email, request.host_url)
+                success = "If that email is registered, a reset link has been sent."
+            except ValueError as exc:
+                error = str(exc)
 
-    return render_template("forgot_password.html", error=error, success=success, reset_url=reset_url)
+    return render_template("forgot_password.html", error=error, success=success)
 
 
 @auth_bp.route("/reset-password/<token>", methods=("GET", "POST"))
