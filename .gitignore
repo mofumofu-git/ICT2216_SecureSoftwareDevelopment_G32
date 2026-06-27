@@ -3,3 +3,4 @@ sql_database/mysql_data/
 # Python cache files
 __pycache__/
 *.py[cod]
+.env

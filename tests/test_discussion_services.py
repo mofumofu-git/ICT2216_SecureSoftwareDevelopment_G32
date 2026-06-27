@@ -78,6 +78,50 @@ class FakeUserRepository:
         self.point_awards.append((user_id, points))
 
 
+class FakePasswordResetRepository:
+    def __init__(self, user=None):
+        self.user = user if user is not None else {
+            "user_id": 7,
+            "user_email": "student@example.com",
+            "account_status": "active",
+        }
+        self.created_token = None
+
+    def find_by_email(self, email):
+        return self.user
+
+    def create_password_reset_token(self, user_id, token_hash, expires_at):
+        self.created_token = (user_id, token_hash, expires_at)
+
+
+class FakeSMTP:
+    instances = []
+
+    def __init__(self, host, port, timeout):
+        self.host = host
+        self.port = port
+        self.timeout = timeout
+        self.started_tls = False
+        self.login_args = None
+        self.message = None
+        FakeSMTP.instances.append(self)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        return False
+
+    def starttls(self, context=None):
+        self.started_tls = True
+
+    def login(self, username, password):
+        self.login_args = (username, password)
+
+    def send_message(self, message):
+        self.message = message
+
+
 class FakeCommentRepository:
     def __init__(self, current_best=None):
         from app.models import CommentContext
@@ -125,6 +169,56 @@ class FakeReportRepository:
 
 
 class DiscussionServiceTests(unittest.TestCase):
+    def test_password_reset_sends_email_with_frontend_link(self):
+        with project_imports("flask_discussion_backend"):
+            from app.auth.services import AuthService
+
+            repository = FakePasswordResetRepository()
+            service = AuthService(repository)
+            FakeSMTP.instances.clear()
+
+            with patch.dict(
+                "os.environ",
+                {
+                    "SMTP_HOST": "smtp.example.com",
+                    "SMTP_PORT": "587",
+                    "SMTP_FROM": "no-reply@example.com",
+                    "SMTP_FROM_NAME": "CourseDiscuss Admin",
+                    "SMTP_USER": "mailer@example.com",
+                    "SMTP_PASS": "secret",
+                    "SMTP_TLS": "1",
+                },
+            ), patch("app.auth.services.smtplib.SMTP", FakeSMTP):
+                result = service.create_password_reset("student@example.com", "https://frontend.example/")
+
+            self.assertTrue(result)
+            self.assertNotIsInstance(result, str)
+            self.assertEqual(repository.created_token[0], 7)
+            self.assertEqual(len(repository.created_token[1]), 64)
+
+            smtp = FakeSMTP.instances[0]
+            self.assertEqual(smtp.host, "smtp.example.com")
+            self.assertEqual(smtp.port, 587)
+            self.assertEqual(smtp.timeout, 10)
+            self.assertTrue(smtp.started_tls)
+            self.assertEqual(smtp.login_args, ("mailer@example.com", "secret"))
+            self.assertEqual(smtp.message["From"], "CourseDiscuss Admin <no-reply@example.com>")
+            self.assertEqual(smtp.message["To"], "student@example.com")
+            self.assertIn("https://frontend.example/reset-password/", smtp.message.get_content())
+
+    def test_password_reset_requires_smtp_host_before_creating_token(self):
+        with project_imports("flask_discussion_backend"):
+            from app.auth.services import AuthService
+
+            repository = FakePasswordResetRepository()
+            service = AuthService(repository)
+
+            with patch.dict("os.environ", {"SMTP_HOST": ""}):
+                with self.assertRaisesRegex(ValueError, "not configured"):
+                    service.create_password_reset("student@example.com", "https://frontend.example/")
+
+            self.assertIsNone(repository.created_token)
+
     def test_create_thread_requires_module_access(self):
         with project_imports("flask_discussion_backend"):
             from app.services.threads import ThreadService

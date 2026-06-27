@@ -1,13 +1,19 @@
 import hashlib
+import logging
 import os
 import secrets
 import smtplib
+import ssl
 from datetime import datetime, timedelta
 from email.message import EmailMessage
+from email.utils import formataddr
 
 from ..dao.user_repository import UserRepository
 from ..models import User
 from ..security import hash_password, verify_password
+
+
+logger = logging.getLogger(__name__)
 
 
 class AuthService:
@@ -41,9 +47,11 @@ class AuthService:
         return user
 
     def create_password_reset(self, email, base_url):
+        self._validate_email_settings()
+
         user = self.get_user_by_email(email)
         if user is None or user.get("account_status") != "active":
-            return None
+            return False
 
         token = secrets.token_urlsafe(32)
         token_hash = self._hash_token(token)
@@ -52,7 +60,7 @@ class AuthService:
 
         reset_url = f"{base_url.rstrip('/')}/reset-password/{token}"
         self._send_reset_email(user["user_email"], reset_url)
-        return reset_url
+        return True
 
     def reset_password(self, token, password, confirm_password):
         if not token:
@@ -74,28 +82,41 @@ class AuthService:
     def _hash_token(self, token):
         return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
+    def _validate_email_settings(self):
+        if not os.environ.get("SMTP_HOST", "").strip():
+            raise ValueError("Password reset email is not configured.")
+
     def _send_reset_email(self, recipient, reset_url):
         host = os.environ.get("SMTP_HOST", "").strip()
-        sender = os.environ.get("SMTP_FROM", "no-reply@coursediscuss.local")
-        if not host:
-            print(f"Password reset link for {recipient}: {reset_url}")
-            return
+        sender = os.environ.get("SMTP_FROM", "no-reply@coursediscuss.local").strip()
+        sender_name = os.environ.get("SMTP_FROM_NAME", "CourseDiscuss Admin").strip()
 
         message = EmailMessage()
         message["Subject"] = "CourseDiscuss password reset"
-        message["From"] = sender
+        message["From"] = formataddr((sender_name, sender)) if sender_name else sender
         message["To"] = recipient
-        message.set_content(f"Use this link to reset your password: {reset_url}")
+        message.set_content(
+            "We received a request to reset your CourseDiscuss password.\n\n"
+            f"Reset your password here: {reset_url}\n\n"
+            "This link expires in 1 hour. If you did not request this, you can ignore this email.\n"
+        )
 
-        port = int(os.environ.get("SMTP_PORT", "25"))
+        try:
+            port = int(os.environ.get("SMTP_PORT", "587"))
+        except ValueError as exc:
+            raise ValueError("SMTP_PORT must be a number.") from exc
         username = os.environ.get("SMTP_USER", "")
         password = os.environ.get("SMTP_PASS", "")
-        with smtplib.SMTP(host, port, timeout=10) as smtp:
-            if os.environ.get("SMTP_TLS", "0") == "1":
-                smtp.starttls()
-            if username:
-                smtp.login(username, password)
-            smtp.send_message(message)
+        try:
+            with smtplib.SMTP(host, port, timeout=10) as smtp:
+                if os.environ.get("SMTP_TLS", "0") == "1":
+                    smtp.starttls(context=ssl.create_default_context())
+                if username:
+                    smtp.login(username, password)
+                smtp.send_message(message)
+        except (OSError, smtplib.SMTPException) as exc:
+            logger.exception("Failed to send password reset email to %s", recipient)
+            raise ValueError("Unable to send reset email right now. Please try again later.") from exc
 
 
 auth_service = AuthService()

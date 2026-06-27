@@ -175,6 +175,26 @@ class FlaskAppSmokeTests(unittest.TestCase):
         expired = client.get("/modules")
         self.assertEqual(expired.status_code, 302)
         self.assertIn("/login", expired.headers["Location"])
+            
+    def test_discussion_forgot_password_does_not_render_reset_link(self) -> None:
+        flask_app = load_flask_app("flask_discussion_frontend")
+        client = flask_app.test_client()
+
+        forgot_page = client.get("/forgot-password")
+        token = extract_csrf_token(forgot_page)
+
+        auth_service = sys.modules["app.auth.routes"].auth_service
+        with patch.object(auth_service, "create_password_reset", return_value=True):
+            response = client.post(
+                "/forgot-password",
+                data={"email": "student-reset@example.com", "csrf_token": token},
+            )
+
+        body = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("If that email is registered, a reset link has been sent.", body)
+        self.assertNotIn("Local development reset link", body)
+        self.assertNotIn("/reset-password/", body)
 
     def test_discussion_session_cookie_login_logout_and_replay_controls(self) -> None:
         flask_app = load_flask_app("flask_discussion_frontend")
