@@ -33,6 +33,9 @@ class FakeModuleService:
         self.access = access or set()
         self.moderators = moderators or set()
 
+    def get_module(self, module_id):
+        return {"id": int(module_id), "name": "Secure Software Development"} if int(module_id) == 10 else None
+
     def user_has_module_access(self, module_id, user_id):
         return (int(module_id), int(user_id)) in self.access
 
@@ -140,6 +143,7 @@ class FakeCommentRepository:
 class FakeReportRepository:
     def __init__(self):
         self.target_exists_value = True
+        self.target_context = {"target_id": 5, "module_id": 10}
         self.pending_report_exists_value = False
         self.inserted_report = None
         self.report_target = None
@@ -147,6 +151,9 @@ class FakeReportRepository:
 
     def target_exists(self, target_type, target_id):
         return self.target_exists_value
+
+    def find_target_context(self, target_type, target_id):
+        return self.target_context
 
     def pending_report_exists(self, target_type, target_id, reporter_id):
         return self.pending_report_exists_value
@@ -289,11 +296,16 @@ class DiscussionServiceTests(unittest.TestCase):
             repository = FakeReportRepository()
             service = ReportService(repository)
 
+            with patch("app.services.reports.module_service", FakeModuleService()):
+                self.assertEqual(service.submit_report("thread", 5, 7, "Spam"), "forbidden")
+
             repository.pending_report_exists_value = True
-            self.assertEqual(service.submit_report("thread", 5, 7, "Spam"), "duplicate")
+            with patch("app.services.reports.module_service", FakeModuleService(access={(10, 7)})):
+                self.assertEqual(service.submit_report("thread", 5, 7, "Spam"), "duplicate")
 
             repository.pending_report_exists_value = False
-            self.assertEqual(service.submit_report("thread", 5, 7, "Spam"), "created")
+            with patch("app.services.reports.module_service", FakeModuleService(access={(10, 7)})):
+                self.assertEqual(service.submit_report("thread", 5, 7, "Spam"), "created")
             self.assertEqual(repository.inserted_report, ("thread", 5, 7, "Spam"))
 
     def test_report_dismissal_requires_moderator_target(self):

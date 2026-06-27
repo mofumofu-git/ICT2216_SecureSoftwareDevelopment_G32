@@ -12,7 +12,10 @@
         <div class="header-inner">
             <a class="logo" href="{{ url_for('main.modules') }}">CourseDiscuss Flask</a>
             <nav class="header-nav" aria-label="Primary">
-                <a class="nav-link" href="{{ url_for('auth.logout') }}">Logout</a>
+                <form class="nav-logout-form" method="post" action="{{ url_for('auth.logout') }}">
+                    {{ csrf_field() }}
+                    <button type="submit" class="nav-link nav-logout-button">Logout</button>
+                </form>
             </nav>
         </div>
     </header>

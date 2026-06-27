@@ -6,10 +6,12 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 
 ROOT = Path(__file__).resolve().parents[1]
+HTTPS_BASE = "https://localhost"
 
 
 def clear_app_package() -> None:
@@ -39,7 +41,7 @@ def assert_routes(flask_app, required_routes: set[str]) -> None:
 
 
 def assert_login_page_renders(flask_app) -> None:
-    response = flask_app.test_client().get("/login")
+    response = flask_app.test_client().get("/login", base_url=HTTPS_BASE)
     if response.status_code != 200:
         raise AssertionError(f"/login returned HTTP {response.status_code}")
 
@@ -52,8 +54,74 @@ def extract_csrf_token(response) -> str:
     return match.group(1)
 
 
+def find_cookie_header(response, cookie_name: str) -> str:
+    for header in response.headers.getlist("Set-Cookie"):
+        if header.startswith(f"{cookie_name}="):
+            return header
+    raise AssertionError(f"{cookie_name} cookie was not set")
+
+
+def fake_discussion_user(user_id=1, is_moderator=0):
+    return {
+        "user_id": user_id,
+        "user_email": f"user{user_id}@example.com",
+        "user_name": f"User {user_id}",
+        "is_moderator": is_moderator,
+        "points_count": 5,
+        "account_status": "active",
+    }
+
+
+def fake_discussion_status(points_count=5, account_status="active", is_moderator=0):
+    return {
+        "points_count": points_count,
+        "account_status": account_status,
+        "is_moderator": is_moderator,
+    }
+
+
+def fake_admin(admin_id=1):
+    return SimpleNamespace(
+        admin_id=admin_id,
+        admin_email=f"admin{admin_id}@example.com",
+        admin_name=f"Admin {admin_id}",
+    )
+
+
+def login_discussion_client(client, user=None):
+    login_page = client.get("/login", base_url=HTTPS_BASE)
+    token = extract_csrf_token(login_page)
+    auth_service = sys.modules["app.auth.routes"].auth_service
+    user = user or fake_discussion_user()
+    with patch.object(auth_service, "authenticate_user", return_value=user, create=True):
+        return client.post(
+            "/login",
+            data={"email": user["user_email"], "password": "password123", "csrf_token": token},
+            base_url=HTTPS_BASE,
+        )
+
+
+def login_admin_client(client, admin=None):
+    login_page = client.get("/login", base_url=HTTPS_BASE)
+    token = extract_csrf_token(login_page)
+    auth_service = sys.modules["app.auth.routes"].auth_service
+    admin = admin or fake_admin()
+    with patch.object(auth_service, "authenticate_admin", return_value=admin, create=True):
+        return client.post(
+            "/login",
+            data={"email": admin.admin_email, "password": "password123", "csrf_token": token},
+            base_url=HTTPS_BASE,
+        )
+
+
+def set_csrf_token(client, token="test-csrf-token"):
+    with client.session_transaction(base_url=HTTPS_BASE) as session:
+        session["csrf_token"] = token
+    return token
+
+
 class FlaskAppSmokeTests(unittest.TestCase):
-    def test_discussion_website_registers_expected_routes(self) -> None:
+    def test_discussion_frontend_registers_expected_routes(self) -> None:
         flask_app = load_flask_app("flask_discussion_frontend")
         assert_routes(
             flask_app,
@@ -76,6 +144,8 @@ class FlaskAppSmokeTests(unittest.TestCase):
 
         login_page = client.get("/login")
         token = extract_csrf_token(login_page)
+        self.assertEqual(login_page.headers["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(login_page.headers["X-Frame-Options"], "DENY")
 
         missing_csrf = client.post("/login", data={"email": "user", "password": "wrong"})
         self.assertEqual(missing_csrf.status_code, 400)
@@ -105,7 +175,7 @@ class FlaskAppSmokeTests(unittest.TestCase):
         expired = client.get("/modules")
         self.assertEqual(expired.status_code, 302)
         self.assertIn("/login", expired.headers["Location"])
-
+            
     def test_discussion_forgot_password_does_not_render_reset_link(self) -> None:
         flask_app = load_flask_app("flask_discussion_frontend")
         client = flask_app.test_client()
@@ -126,7 +196,74 @@ class FlaskAppSmokeTests(unittest.TestCase):
         self.assertNotIn("Local development reset link", body)
         self.assertNotIn("/reset-password/", body)
 
-    def test_admin_website_registers_expected_routes(self) -> None:
+    def test_discussion_session_cookie_login_logout_and_replay_controls(self) -> None:
+        flask_app = load_flask_app("flask_discussion_frontend")
+        session_module = sys.modules["app.auth.session"]
+        client = flask_app.test_client()
+
+        login_page = client.get("/login", base_url=HTTPS_BASE)
+        cookie = find_cookie_header(login_page, "DISCUSSION_SESSID")
+        self.assertIn("HttpOnly", cookie)
+        self.assertIn("SameSite=Strict", cookie)
+        self.assertIn("Secure", cookie)
+
+        token = extract_csrf_token(login_page)
+        user = fake_discussion_user(user_id=11, is_moderator=1)
+        auth_service = sys.modules["app.auth.routes"].auth_service
+        with client.session_transaction(base_url=HTTPS_BASE) as session:
+            session["attacker_controlled"] = "preserve-me"
+        with patch.object(auth_service, "authenticate_user", return_value=user, create=True):
+            response = client.post(
+                "/login",
+                data={"email": user["user_email"], "password": "password123", "csrf_token": token},
+                base_url=HTTPS_BASE,
+            )
+
+        self.assertEqual(response.status_code, 302)
+        with client.session_transaction(base_url=HTTPS_BASE) as session:
+            self.assertNotIn("attacker_controlled", session)
+            self.assertEqual(session["user_id"], 11)
+            self.assertEqual(session["role"], "moderator")
+            nonce = session["_session_nonce"]
+            self.assertIn("_session_fingerprint", session)
+            self.assertIn("_session_issued_at", session)
+            self.assertIn("_last_activity", session)
+        self.assertTrue(session_module.active_session_registry.is_current(11, nonce))
+
+        with patch.object(
+            session_module.user_repository,
+            "find_session_status_by_id",
+            return_value=fake_discussion_status(is_moderator=1),
+            create=True,
+        ):
+            self.assertEqual(client.get("/logout", base_url=HTTPS_BASE).status_code, 405)
+            csrf = set_csrf_token(client)
+            logout = client.post("/logout", data={"csrf_token": csrf}, base_url=HTTPS_BASE)
+        self.assertEqual(logout.status_code, 302)
+        self.assertFalse(session_module.active_session_registry.is_current(11, nonce))
+
+        client_one = flask_app.test_client()
+        client_two = flask_app.test_client()
+        login_discussion_client(client_one, fake_discussion_user(user_id=22))
+        with client_one.session_transaction(base_url=HTTPS_BASE) as session:
+            old_nonce = session["_session_nonce"]
+        login_discussion_client(client_two, fake_discussion_user(user_id=22))
+        self.assertFalse(session_module.active_session_registry.is_current(22, old_nonce))
+        stale = client_one.get("/modules", base_url=HTTPS_BASE)
+        self.assertEqual(stale.status_code, 302)
+        self.assertIn("/login", stale.headers["Location"])
+
+        fingerprint_client = flask_app.test_client()
+        login_discussion_client(fingerprint_client, fake_discussion_user(user_id=23))
+        mismatch = fingerprint_client.get(
+            "/modules",
+            base_url=HTTPS_BASE,
+            headers={"User-Agent": "different-agent"},
+        )
+        self.assertEqual(mismatch.status_code, 302)
+        self.assertIn("/login", mismatch.headers["Location"])
+
+    def test_admin_frontend_registers_expected_routes(self) -> None:
         flask_app = load_flask_app("flask_admin_frontend")
         assert_routes(
             flask_app,
@@ -148,6 +285,8 @@ class FlaskAppSmokeTests(unittest.TestCase):
 
         login_page = client.get("/login")
         token = extract_csrf_token(login_page)
+        self.assertEqual(login_page.headers["X-Content-Type-Options"], "nosniff")
+        self.assertEqual(login_page.headers["X-Frame-Options"], "DENY")
 
         missing_csrf = client.post("/login", data={"email": "admin", "password": "wrong"})
         self.assertEqual(missing_csrf.status_code, 400)
@@ -177,6 +316,41 @@ class FlaskAppSmokeTests(unittest.TestCase):
         expired = client.get("/dashboard")
         self.assertEqual(expired.status_code, 302)
         self.assertIn("/login", expired.headers["Location"])
+
+    def test_admin_session_cookie_login_logout_and_revalidation(self) -> None:
+        flask_app = load_flask_app("flask_admin_frontend")
+        session_module = sys.modules["app.auth.session"]
+        client = flask_app.test_client()
+
+        login_page = client.get("/login", base_url=HTTPS_BASE)
+        cookie = find_cookie_header(login_page, "ADMIN_SESSID")
+        self.assertIn("HttpOnly", cookie)
+        self.assertIn("SameSite=Strict", cookie)
+        self.assertIn("Secure", cookie)
+
+        login_admin_client(client, fake_admin(admin_id=31))
+        with client.session_transaction(base_url=HTTPS_BASE) as session:
+            self.assertEqual(session["admin_id"], 31)
+            self.assertEqual(session["role"], "administrator")
+            admin_nonce = session["_session_nonce"]
+            self.assertIn("_session_fingerprint", session)
+            self.assertIn("_session_issued_at", session)
+            self.assertIn("_last_activity", session)
+        self.assertTrue(session_module.active_session_registry.is_current(31, admin_nonce))
+
+        with patch.object(session_module.admin_repository, "find_by_id", return_value=fake_admin(admin_id=31), create=True):
+            self.assertEqual(client.get("/logout", base_url=HTTPS_BASE).status_code, 405)
+            token = set_csrf_token(client)
+            logout = client.post("/logout", data={"csrf_token": token}, base_url=HTTPS_BASE)
+        self.assertEqual(logout.status_code, 302)
+        self.assertFalse(session_module.active_session_registry.is_current(31, admin_nonce))
+
+        stale_admin_client = flask_app.test_client()
+        login_admin_client(stale_admin_client, fake_admin(admin_id=32))
+        with patch.object(session_module.admin_repository, "find_by_id", return_value=None, create=True):
+            stale = stale_admin_client.get("/dashboard", base_url=HTTPS_BASE)
+        self.assertEqual(stale.status_code, 302)
+        self.assertIn("/login", stale.headers["Location"])
 
 
 if __name__ == "__main__":

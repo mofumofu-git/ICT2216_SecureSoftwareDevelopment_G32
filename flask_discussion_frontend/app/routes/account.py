@@ -31,8 +31,8 @@ def account():
                 profile_error = "Name and email are required."
             elif len(name) > 64:
                 profile_error = "Name must be 64 characters or fewer."
-            elif len(email) > 40:
-                profile_error = "Email must be 40 characters or fewer."
+            elif len(email) > 120:
+                profile_error = "Email must be 120 characters or fewer."
             elif len(enrolled_program) > 64:
                 profile_error = "Program must be 64 characters or fewer."
             elif len(cohort) > 32:
@@ -40,12 +40,15 @@ def account():
             elif existing_user is not None and int(existing_user["user_id"]) != int(user["id"]):
                 profile_error = "Another account already uses that email."
             else:
-                account_service.update_user_profile(user["id"], name, email, enrolled_program, cohort)
-                session["email"] = email
-                session["display_name"] = name
-                session["initial"] = name[:1].upper() or "U"
-                profile_success = "Profile updated."
-                account_row = account_service.get_user_account(user["id"])
+                try:
+                    account_service.update_user_profile(user["id"], name, email, enrolled_program, cohort)
+                    account_row = account_service.get_user_account(user["id"])
+                    session["email"] = account_row.user_email
+                    session["display_name"] = account_row.user_name
+                    session["initial"] = account_row.user_name[:1].upper() or "U"
+                    profile_success = "Profile updated."
+                except ValueError as exc:
+                    profile_error = str(exc)
 
         elif action == "password":
             current_password = request.form.get("current_password", "")

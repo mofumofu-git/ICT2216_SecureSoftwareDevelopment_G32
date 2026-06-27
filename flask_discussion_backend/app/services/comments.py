@@ -1,7 +1,9 @@
+from .. import access_control
 from ..dao.comment_repository import CommentRepository
 from ..dao.thread_repository import ThreadRepository
 from ..dao.user_repository import UserRepository
 from ..models import Comment
+from ..security_utils.validation import normalize_text
 from .modules import module_service
 
 
@@ -47,9 +49,11 @@ class CommentService:
         thread = self.thread_repository.find_by_id(thread_id)
         if thread is None:
             return "not_found"
-        if not module_service.user_has_module_access(int(thread["module_id"]), user_id):
+        if not access_control.can_access_module(module_service, thread["module_id"], user_id):
             return "forbidden"
-        if not body or len(body) > 2048:
+        try:
+            body = normalize_text(body, "Comment", 2048, multiline=True)
+        except ValueError:
             return "invalid"
         if reply_to_id and not self.comment_belongs_to_thread(reply_to_id, thread_id):
             return "invalid"
@@ -74,9 +78,7 @@ class CommentService:
         context = self.get_comment_context(comment_id)
         if context is None:
             return "not_found"
-        if not module_service.user_has_module_access(int(context["module_id"]), moderator_id):
-            return "forbidden"
-        if not module_service.is_module_moderator(int(context["module_id"]), moderator_id):
+        if not access_control.can_moderate_module(module_service, context["module_id"], moderator_id):
             return "forbidden"
         self.comment_repository.hide(comment_id)
         return "hidden"
@@ -85,11 +87,13 @@ class CommentService:
         context = self.get_comment_context(comment_id)
         if context is None:
             return "not_found"
-        if not module_service.user_has_module_access(int(context["module_id"]), user_id):
-            return "forbidden"
-        if not body or len(body) > 2048:
+        try:
+            body = normalize_text(body, "Comment", 2048, multiline=True)
+        except ValueError:
             return "invalid"
-        if int(context["user_id"]) != int(user_id) or int(context["is_deleted"]) == 1:
+        if int(context["is_deleted"]) == 1:
+            return "forbidden"
+        if not access_control.can_manage_owned_content(module_service, context, user_id, "user_id"):
             return "forbidden"
         comment = Comment(id=comment_id, body=body)
         self.comment_repository.update(comment)
@@ -99,11 +103,7 @@ class CommentService:
         context = self.get_comment_context(comment_id)
         if context is None:
             return "not_found"
-        if not module_service.user_has_module_access(int(context["module_id"]), actor_id):
-            return "forbidden"
-        is_owner = int(context["user_id"]) == int(actor_id)
-        is_moderator = module_service.is_module_moderator(int(context["module_id"]), actor_id)
-        if not is_owner and not is_moderator:
+        if not access_control.can_delete_content(module_service, context, actor_id, "user_id"):
             return "forbidden"
         self.comment_repository.delete_with_reports(comment_id, actor_id)
         return "deleted"
@@ -112,9 +112,9 @@ class CommentService:
         thread = self.thread_repository.find_by_id(thread_id)
         if thread is None:
             return "not_found"
-        if not module_service.user_has_module_access(int(thread["module_id"]), actor_id):
+        if not access_control.can_access_module(module_service, thread["module_id"], actor_id):
             return "forbidden"
-        if int(thread["author_id"]) != int(actor_id):
+        if not access_control.owns_record(thread, actor_id, "author_id"):
             return "forbidden"
 
         context = self.get_comment_context(comment_id)

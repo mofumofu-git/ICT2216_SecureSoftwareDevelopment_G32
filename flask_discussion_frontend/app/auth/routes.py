@@ -1,10 +1,8 @@
-import time
-
-from flask import Blueprint, redirect, render_template, request, session, url_for
+from flask import Blueprint, current_app, redirect, render_template, request, url_for
 
 from .services import auth_service
-from .session import current_user
-from ..security_controls import LAST_ACTIVITY_KEY, rate_limiter
+from .session import current_user, end_user_session, start_user_session
+from ..security_controls import rate_limiter
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -25,16 +23,7 @@ def login():
 
         try:
             user = auth_service.authenticate_user(email, password)
-            session.clear()
-            session.permanent = True
-            session["user_id"] = int(user["user_id"])
-            session["email"] = user["user_email"]
-            session["display_name"] = user["user_name"]
-            session["initial"] = user["user_name"].strip()[:1].upper() or "U"
-            session["is_moderator"] = int(user["is_moderator"]) == 1
-            session["role"] = "moderator" if session["is_moderator"] else "student"
-            session["points_count"] = int(user["points_count"])
-            session[LAST_ACTIVITY_KEY] = int(time.time())
+            start_user_session(user)
             rate_limiter.clear(limit_key)
             return redirect(url_for("main.modules"))
         except ValueError as exc:
@@ -44,9 +33,9 @@ def login():
     return render_template("login.html", error=error)
 
 
-@auth_bp.route("/logout")
+@auth_bp.route("/logout", methods=("POST",))
 def logout():
-    session.clear()
+    end_user_session()
     return redirect(url_for("auth.login"))
 
 
