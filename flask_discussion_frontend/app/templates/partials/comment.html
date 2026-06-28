@@ -59,11 +59,11 @@
         {% endif %}
 
         {% if current_user.id == comment.user_id %}
-        <button type="button" class="vote-btn" onclick="openModal('edit-comment-modal-{{ comment.id }}')">Edit</button>
+        <button type="button" class="vote-btn" data-modal-open="edit-comment-modal-{{ comment.id }}">Edit</button>
         {% endif %}
 
         {% if can_moderate_thread or current_user.id == comment.user_id %}
-        <form method="post" action="{{ url_for('main.delete_comment_route', thread_id=thread.id, comment_id=comment.id) }}" class="vote-form" onsubmit="return confirm('Permanently delete this comment?')">
+        <form method="post" action="{{ url_for('main.delete_comment_route', thread_id=thread.id, comment_id=comment.id) }}" class="vote-form" data-confirm="Permanently delete this comment?">
             {{ csrf_field() }}
             <button type="submit" class="vote-btn danger-inline">Delete</button>
         </form>
@@ -85,7 +85,7 @@
         <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="edit-comment-title-{{ comment.id }}">
             <div class="modal-header">
                 <h2 id="edit-comment-title-{{ comment.id }}">Edit Comment</h2>
-                <button type="button" class="modal-close" onclick="closeModal('edit-comment-modal-{{ comment.id }}')" aria-label="Close">&times;</button>
+                <button type="button" class="modal-close" data-modal-close="edit-comment-modal-{{ comment.id }}" aria-label="Close">&times;</button>
             </div>
             <form method="post" action="{{ url_for('main.edit_comment_route', thread_id=thread.id, comment_id=comment.id) }}">
                 {{ csrf_field() }}
@@ -94,7 +94,7 @@
                     <textarea id="comment-edit-{{ comment.id }}" name="comment_body" rows="5" maxlength="2048" required>{{ comment.body }}</textarea>
                 </div>
                 <div class="modal-actions">
-                    <button type="button" class="btn btn-secondary" onclick="closeModal('edit-comment-modal-{{ comment.id }}')">Cancel</button>
+                    <button type="button" class="btn btn-secondary" data-modal-close="edit-comment-modal-{{ comment.id }}">Cancel</button>
                     <button type="submit" class="btn btn-primary">Save</button>
                 </div>
             </form>

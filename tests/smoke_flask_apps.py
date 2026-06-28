@@ -46,6 +46,35 @@ def assert_login_page_renders(flask_app) -> None:
         raise AssertionError(f"/login returned HTTP {response.status_code}")
 
 
+def assert_strict_script_csp(response) -> None:
+    policy = response.headers.get("Content-Security-Policy", "")
+    directives = {}
+    for directive in policy.split(";"):
+        parts = directive.strip().split()
+        if parts:
+            directives[parts[0]] = parts[1:]
+
+    if directives.get("script-src") != ["'self'"]:
+        raise AssertionError("CSP must allow scripts only from the same origin")
+    if directives.get("script-src-attr") != ["'none'"]:
+        raise AssertionError("CSP must block inline event handlers")
+    if directives.get("object-src") != ["'none'"]:
+        raise AssertionError("CSP must block plugin content")
+    if directives.get("frame-ancestors") != ["'none'"]:
+        raise AssertionError("CSP must prevent framing")
+
+
+def assert_no_inline_script_templates(project_dir: str) -> None:
+    templates = ROOT / project_dir / "app" / "templates"
+    inline_script = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>", re.IGNORECASE)
+    event_handler = re.compile(r"\son[a-z]+\s*=", re.IGNORECASE)
+
+    for template in templates.rglob("*.html"):
+        source = template.read_text(encoding="utf-8")
+        if inline_script.search(source) or event_handler.search(source):
+            raise AssertionError(f"Inline JavaScript found in {template.relative_to(ROOT)}")
+
+
 def extract_csrf_token(response) -> str:
     body = response.get_data(as_text=True)
     match = re.search(r'name="csrf_token" value="([^"]+)"', body)
@@ -146,6 +175,8 @@ class FlaskAppSmokeTests(unittest.TestCase):
         token = extract_csrf_token(login_page)
         self.assertEqual(login_page.headers["X-Content-Type-Options"], "nosniff")
         self.assertEqual(login_page.headers["X-Frame-Options"], "DENY")
+        assert_strict_script_csp(login_page)
+        assert_no_inline_script_templates("flask_discussion_frontend")
 
         missing_csrf = client.post("/login", data={"email": "user", "password": "wrong"})
         self.assertEqual(missing_csrf.status_code, 400)
@@ -267,6 +298,8 @@ class FlaskAppSmokeTests(unittest.TestCase):
         token = extract_csrf_token(login_page)
         self.assertEqual(login_page.headers["X-Content-Type-Options"], "nosniff")
         self.assertEqual(login_page.headers["X-Frame-Options"], "DENY")
+        assert_strict_script_csp(login_page)
+        assert_no_inline_script_templates("flask_admin_frontend")
 
         missing_csrf = client.post("/login", data={"email": "admin", "password": "wrong"})
         self.assertEqual(missing_csrf.status_code, 400)

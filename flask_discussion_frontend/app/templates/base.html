@@ -63,22 +63,6 @@
     {% else %}
     {% block public_content %}{% endblock %}
     {% endif %}
-    <script>
-    function openModal(id) {
-        const modal = document.getElementById(id);
-        if (modal) modal.hidden = false;
-    }
-
-    function closeModal(id) {
-        const modal = document.getElementById(id);
-        if (modal) modal.hidden = true;
-    }
-
-    document.addEventListener("click", (event) => {
-        if (event.target.classList.contains("modal-backdrop")) {
-            event.target.hidden = true;
-        }
-    });
-    </script>
+    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 </body>
 </html>

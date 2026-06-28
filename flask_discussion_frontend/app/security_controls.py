@@ -13,6 +13,19 @@ from .auth.session import SESSION_LAST_ACTIVITY_KEY, validate_authenticated_sess
 CSRF_SESSION_KEY = "csrf_token"
 LAST_ACTIVITY_KEY = SESSION_LAST_ACTIVITY_KEY
 SESSION_TIMEOUT_SECONDS = 30 * 60
+CSP_POLICY = (
+    "default-src 'self'; "
+    "base-uri 'self'; "
+    "form-action 'self'; "
+    "frame-ancestors 'none'; "
+    "object-src 'none'; "
+    "script-src 'self'; "
+    "script-src-attr 'none'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; "
+    "font-src 'self'; "
+    "connect-src 'self'"
+)
 
 
 class InMemoryRateLimiter:
@@ -73,6 +86,7 @@ def register_security_controls(app, login_endpoint, session_key):
 
     @app.after_request
     def add_security_headers(response):
+        response.headers["Content-Security-Policy"] = CSP_POLICY
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "same-origin")
