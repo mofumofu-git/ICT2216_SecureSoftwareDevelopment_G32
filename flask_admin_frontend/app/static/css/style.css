@@ -715,6 +715,83 @@ input[type="checkbox"] {
         min-width: 760px;
     }
 
+    .modules-table {
+        table-layout: fixed;
+        min-width: 760px;
+    }
+
+    .modules-table__module-column {
+        width: 32%;
+    }
+
+    .modules-table__moderators-column {
+        width: 26%;
+    }
+
+    .modules-table__count-column {
+        width: 10%;
+    }
+
+    .modules-table__actions-column {
+        width: 22%;
+    }
+
+    .modules-table th,
+    .modules-table td,
+    .modules-table .role-badge {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .modules-table .role-badge {
+        max-width: 100%;
+    }
+
+    .users-table {
+        table-layout: fixed;
+        min-width: 1100px;
+    }
+
+    .users-table__name-column {
+        width: 14%;
+    }
+
+    .users-table__email-column {
+        width: 19%;
+    }
+
+    .users-table__programme-column {
+        width: 17%;
+    }
+
+    .users-table__cohort-column,
+    .users-table__status-column {
+        width: 8%;
+    }
+
+    .users-table__role-column {
+        width: 10%;
+    }
+
+    .users-table__action-column {
+        width: 12%;
+    }
+
+    .users-table th,
+    .users-table td,
+    .users-table .role-badge {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .users-table .role-badge {
+        max-width: 100%;
+    }
+
+    .users-table .action-cell-vertical {
+        min-width: 0;
+    }
+
     .card form > div[style*="display:grid"] {
         grid-template-columns: 1fr !important;
         gap: 0 !important;
