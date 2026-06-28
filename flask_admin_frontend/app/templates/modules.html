@@ -43,8 +43,16 @@
         {% if not modules %}
             <p class="muted">No modules yet.</p>
         {% else %}
-        <table class="data-table">
-            <thead>
+        <div class="table-scroll">
+            <table class="data-table modules-table">
+                <colgroup>
+                    <col class="modules-table__module-column">
+                    <col class="modules-table__moderators-column">
+                    <col class="modules-table__count-column">
+                    <col class="modules-table__count-column">
+                    <col class="modules-table__actions-column">
+                </colgroup>
+                <thead>
                 <tr>
                     <th>Module</th>
                     <th>Assigned Moderators</th>
@@ -52,8 +60,8 @@
                     <th>Threads</th>
                     <th>Actions</th>
                 </tr>
-            </thead>
-            <tbody>
+                </thead>
+                <tbody>
             {% for module in modules %}
                 <tr>
                     <td>
@@ -202,8 +210,9 @@
                     </td>
                 </tr>
             {% endfor %}
-            </tbody>
-        </table>
+                </tbody>
+            </table>
+        </div>
         {% endif %}
     </div>
 </main>

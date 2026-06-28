@@ -47,7 +47,17 @@
             <h2>Manage User Roles</h2>
             {% if users %}
             <div class="table-scroll">
-            <table class="data-table">
+            <table class="data-table users-table">
+                <colgroup>
+                    <col class="users-table__name-column">
+                    <col class="users-table__email-column">
+                    <col class="users-table__programme-column">
+                    <col class="users-table__cohort-column">
+                    <col class="users-table__role-column">
+                    <col class="users-table__status-column">
+                    <col class="users-table__action-column">
+                    <col class="users-table__action-column">
+                </colgroup>
                 <thead>
                     <tr>
                         <th>Name</th>
