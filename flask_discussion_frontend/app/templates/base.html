@@ -7,10 +7,10 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
-    {% if current_user %}
     <header class="site-header">
         <div class="header-inner">
-            <a class="logo" href="{{ url_for('main.modules') }}">CourseDiscuss Flask</a>
+            <a class="logo" href="{{ url_for('main.modules') if current_user else url_for('auth.login') }}">CourseDiscuss Flask</a>
+            {% if current_user %}
             <button type="button" class="menu-toggle" aria-label="Toggle navigation" aria-controls="discussion-navigation" aria-expanded="false" onclick="toggleNavigation(this)">
                 <span></span>
                 <span></span>
@@ -56,9 +56,9 @@
                     <button type="submit" class="nav-link nav-logout-button">Log out</button>
                 </form>
             </nav>
+            {% endif %}
         </div>
     </header>
-    {% endif %}
 
     {% if current_user %}
     <main class="app-shell">
