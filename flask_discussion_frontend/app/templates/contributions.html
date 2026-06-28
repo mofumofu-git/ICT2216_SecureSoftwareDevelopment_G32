@@ -39,52 +39,54 @@
 
         <section class="history-section">
             <h2>How It Is Calculated</h2>
-            <table class="data-table">
-                <thead>
-                    <tr>
-                        <th>Contribution Type</th>
-                        <th>Count</th>
-                        <th>Points Each</th>
-                        <th>Points</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Threads created</td>
-                        <td>{{ summary.thread_count }}</td>
-                        <td>1</td>
-                        <td>{{ summary.thread_creation_points }}</td>
-                    </tr>
-                    <tr>
-                        <td>Comments posted</td>
-                        <td>{{ summary.comment_count }}</td>
-                        <td>1</td>
-                        <td>{{ summary.comment_creation_points }}</td>
-                    </tr>
-                    <tr>
-                        <td>Thread likes received</td>
-                        <td>{{ summary.thread_likes }}</td>
-                        <td>1</td>
-                        <td>{{ summary.thread_likes }}</td>
-                    </tr>
-                    <tr>
-                        <td>Comment likes received</td>
-                        <td>{{ summary.comment_likes }}</td>
-                        <td>1</td>
-                        <td>{{ summary.comment_likes }}</td>
-                    </tr>
-                    <tr>
-                        <td>Best answers selected</td>
-                        <td>{{ summary.best_answer_count }}</td>
-                        <td>50</td>
-                        <td>{{ summary.best_answer_points }}</td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="table-scroll">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Contribution Type</th>
+                            <th>Count</th>
+                            <th>Points Each</th>
+                            <th>Points</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Threads created</td>
+                            <td>{{ summary.thread_count }}</td>
+                            <td>1</td>
+                            <td>{{ summary.thread_creation_points }}</td>
+                        </tr>
+                        <tr>
+                            <td>Comments posted</td>
+                            <td>{{ summary.comment_count }}</td>
+                            <td>1</td>
+                            <td>{{ summary.comment_creation_points }}</td>
+                        </tr>
+                        <tr>
+                            <td>Thread likes received</td>
+                            <td>{{ summary.thread_likes }}</td>
+                            <td>1</td>
+                            <td>{{ summary.thread_likes }}</td>
+                        </tr>
+                        <tr>
+                            <td>Comment likes received</td>
+                            <td>{{ summary.comment_likes }}</td>
+                            <td>1</td>
+                            <td>{{ summary.comment_likes }}</td>
+                        </tr>
+                        <tr>
+                            <td>Best answers selected</td>
+                            <td>{{ summary.best_answer_count }}</td>
+                            <td>50</td>
+                            <td>{{ summary.best_answer_points }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </section>
 
         <section class="history-section">
-            <div class="section-heading-row">
+            <div class="section-heading-row contribution-record-heading">
                 <h2>Contribution Record</h2>
                 <a class="btn btn-secondary btn-sm" href="{{ url_for('main.history') }}">View History</a>
             </div>

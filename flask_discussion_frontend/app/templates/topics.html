@@ -43,6 +43,9 @@
             <div>
                 <h1>{{ module.name }}</h1>
             </div>
+            {% if can_create_topic %}
+            <button type="button" class="btn btn-primary mobile-page-action" onclick="openModal('create-topic-modal')">Create Topic</button>
+            {% endif %}
         </div>
 
         <form class="filters-bar" method="get" action="{{ url_for('main.topics', module_id=module.id) }}" role="search">

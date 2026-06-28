@@ -8,15 +8,19 @@
         <a href="{{ url_for('main.topic_threads', topic_id=thread.topic_id) }}" class="back-link">&larr; Back to Threads</a>
 
         <article class="thread-detail">
-            <div class="thread-meta">
-                <span class="thread-avatar" aria-hidden="true">{{ thread.author_initial }}</span>
-                <span class="thread-author">{{ thread.author }}</span>
-                {% if thread.author_is_moderator %}
-                <span class="user-role-badge moderator-badge">Moderator</span>
-                {% else %}
-                <span class="user-info-badge">{{ thread.author_program }} &middot; {{ thread.author_cohort }}</span>
-                {% endif %}
-                <span class="thread-time">Created at: {{ thread.created_at }}</span>
+            <div class="thread-meta thread-detail-meta">
+                <div class="thread-detail-author-row">
+                    <span class="thread-avatar" aria-hidden="true">{{ thread.author_initial }}</span>
+                    <span class="thread-author">{{ thread.author }}</span>
+                    <span class="thread-time">Created at: {{ thread.created_at }}</span>
+                </div>
+                <div class="thread-detail-author-details">
+                    {% if thread.author_is_moderator %}
+                    <span class="user-role-badge moderator-badge">Moderator</span>
+                    {% else %}
+                    <span class="user-info-badge">{{ thread.author_program }} &middot; {{ thread.author_cohort }}</span>
+                    {% endif %}
+                </div>
             </div>
 
             <h1>{{ thread.title }}</h1>

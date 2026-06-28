@@ -11,10 +11,49 @@
     <header class="site-header">
         <div class="header-inner">
             <a class="logo" href="{{ url_for('main.modules') }}">CourseDiscuss Flask</a>
-            <nav class="header-nav" aria-label="Primary">
+            <button type="button" class="menu-toggle" aria-label="Toggle navigation" aria-controls="discussion-navigation" aria-expanded="false" onclick="toggleNavigation(this)">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+            <nav class="header-nav" id="discussion-navigation" aria-label="Primary navigation">
+                <div class="mobile-nav-groups">
+                    <details class="mobile-nav-group">
+                        <summary>Modules</summary>
+                        <div class="mobile-nav-submenu">
+                            <a href="{{ url_for('main.modules') }}">All Modules</a>
+                            {% for module in nav_modules %}
+                            <a href="{{ url_for('main.topics', module_id=module.id) }}">{{ module.name }}</a>
+                            {% endfor %}
+                        </div>
+                    </details>
+
+                    <details class="mobile-nav-group">
+                        <summary>User</summary>
+                        <div class="mobile-user-summary">
+                            <span class="avatar mobile-user-avatar" aria-hidden="true">{{ current_user.initial }}</span>
+                            <div>
+                                <strong>{{ current_user.display_name }}</strong>
+                                <span>{{ current_user.email }}</span>
+                            </div>
+                        </div>
+                        <div class="mobile-profile-points">
+                            <strong>{{ current_user.points_count }}</strong>
+                            <span>points</span>
+                        </div>
+                        <div class="mobile-nav-submenu">
+                            {% if current_user.is_moderator %}
+                            <a href="{{ url_for('main.moderator_reports') }}">Reports</a>
+                            {% endif %}
+                            <a href="{{ url_for('main.account') }}">My Account</a>
+                            <a href="{{ url_for('main.contributions') }}">Contributions</a>
+                            <a href="{{ url_for('main.history') }}">View History</a>
+                        </div>
+                    </details>
+                </div>
                 <form class="nav-logout-form" method="post" action="{{ url_for('auth.logout') }}">
                     {{ csrf_field() }}
-                    <button type="submit" class="nav-link nav-logout-button">Logout</button>
+                    <button type="submit" class="nav-link nav-logout-button">Log out</button>
                 </form>
             </nav>
         </div>
@@ -74,9 +113,41 @@
         if (modal) modal.hidden = true;
     }
 
+    function closeNavigation() {
+        const nav = document.getElementById("discussion-navigation");
+        const toggle = document.querySelector(".menu-toggle");
+        if (nav) {
+            nav.classList.remove("is-open");
+            nav.querySelectorAll("details[open]").forEach((group) => group.removeAttribute("open"));
+        }
+        if (toggle) toggle.setAttribute("aria-expanded", "false");
+    }
+
+    function toggleNavigation(button) {
+        const nav = document.getElementById(button.getAttribute("aria-controls"));
+        if (!nav) return;
+
+        const shouldOpen = button.getAttribute("aria-expanded") !== "true";
+        button.setAttribute("aria-expanded", String(shouldOpen));
+        nav.classList.toggle("is-open", shouldOpen);
+    }
+
     document.addEventListener("click", (event) => {
         if (event.target.classList.contains("modal-backdrop")) {
             event.target.hidden = true;
+        }
+
+        if (
+            !event.target.closest(".site-header") &&
+            document.getElementById("discussion-navigation")?.classList.contains("is-open")
+        ) {
+            closeNavigation();
+        }
+    });
+
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            closeNavigation();
         }
     });
     </script>

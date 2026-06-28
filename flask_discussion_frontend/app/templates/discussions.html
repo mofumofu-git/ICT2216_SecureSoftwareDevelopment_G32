@@ -39,10 +39,10 @@
 
         <div class="page-header-row">
             <div>
-                                <p class="thread-excerpt">{{ topic.module_name }}</p>
-
+                <p class="thread-excerpt">{{ topic.module_name }}</p>
                 <h1>{{ topic.name }}</h1>
             </div>
+            <button type="button" class="btn btn-primary mobile-page-action" onclick="openModal('create-thread-modal')">Create Thread</button>
         </div>
 
         <form class="filters-bar" method="get" action="{{ url_for('main.topic_threads', topic_id=topic.id) }}" role="search">
