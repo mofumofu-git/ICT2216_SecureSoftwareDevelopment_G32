@@ -12,7 +12,7 @@
 
         <div class="card" style="margin-bottom:2rem;">
             <h2>Create Module</h2>
-            <form method="post" action="{{ url_for('main.modules') }}" onsubmit="return validateCreate(this)">
+            <form method="post" action="{{ url_for('main.modules') }}" data-validate-programs>
                 {{ csrf_field() }}
                 <input type="hidden" name="action" value="create">
                 <div class="form-group" style="margin:0 0 0.9rem;max-width:420px;">
@@ -80,8 +80,8 @@
                     <td>{{ module.topic_count }}</td>
                     <td>{{ module.thread_count }}</td>
                     <td class="action-cell">
-                        <button type="button" class="btn-action" onclick="togglePanel({{ module.module_id }})">Manage</button>
-                        <form method="post" action="{{ url_for('main.modules') }}" onsubmit="return confirm('Delete this module and all its content?')">
+                        <button type="button" class="btn-action" data-module-panel-toggle="{{ module.module_id }}">Manage</button>
+                        <form method="post" action="{{ url_for('main.modules') }}" data-confirm="Delete this module and all its content?">
                             {{ csrf_field() }}
                             <input type="hidden" name="action" value="delete">
                             <input type="hidden" name="module_id" value="{{ module.module_id }}">
@@ -135,9 +135,9 @@
 
                                 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.6rem;margin-bottom:0.9rem;">
                                     <span style="font-weight:700;font-size:0.9rem;white-space:nowrap;">Assign moderators - {{ module.module_name }}</span>
-                                    <input type="text" id="search-{{ module.module_id }}" placeholder="Search moderators..." autocomplete="off" oninput="filterModerators({{ module.module_id }})" style="flex:1;min-width:150px;max-width:260px;padding:0.35rem 0.65rem;font-size:0.85rem;border:1px solid var(--color-border);border-radius:6px;background:#fff;">
-                                    <button type="button" class="btn-action btn-sm" onclick="selectAll({{ module.module_id }}, true)">Select All</button>
-                                    <button type="button" class="btn-action btn-sm" onclick="selectAll({{ module.module_id }}, false)">Deselect All</button>
+                                    <input type="text" id="search-{{ module.module_id }}" placeholder="Search moderators..." autocomplete="off" data-moderator-filter="{{ module.module_id }}" style="flex:1;min-width:150px;max-width:260px;padding:0.35rem 0.65rem;font-size:0.85rem;border:1px solid var(--color-border);border-radius:6px;background:#fff;">
+                                    <button type="button" class="btn-action btn-sm" data-select-moderators="{{ module.module_id }}" data-selected="true">Select All</button>
+                                    <button type="button" class="btn-action btn-sm" data-select-moderators="{{ module.module_id }}" data-selected="false">Deselect All</button>
                                 </div>
 
                                 {% if not moderator_users %}
@@ -157,7 +157,7 @@
 
                                 <div style="display:flex;gap:0.5rem;">
                                     <button type="submit" class="btn btn-primary btn-sm">Save</button>
-                                    <button type="button" class="btn-action btn-sm" onclick="togglePanel({{ module.module_id }})">Cancel</button>
+                                    <button type="button" class="btn-action btn-sm" data-module-panel-toggle="{{ module.module_id }}">Cancel</button>
                                 </div>
                             </form>
 
@@ -171,24 +171,24 @@
 
                                 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.6rem;margin-bottom:0.6rem;">
                                     <span style="font-weight:700;font-size:0.9rem;white-space:nowrap;">Assign student access - {{ module.module_name }}</span>
-                                    <input type="text" id="access-search-{{ module.module_id }}" placeholder="Search users..." autocomplete="off" oninput="filterAccessUsers({{ module.module_id }})" style="flex:1;min-width:140px;max-width:220px;padding:0.35rem 0.65rem;font-size:0.85rem;border:1px solid var(--color-border);border-radius:6px;background:#fff;">
+                                    <input type="text" id="access-search-{{ module.module_id }}" placeholder="Search users..." autocomplete="off" data-access-filter="{{ module.module_id }}" style="flex:1;min-width:140px;max-width:220px;padding:0.35rem 0.65rem;font-size:0.85rem;border:1px solid var(--color-border);border-radius:6px;background:#fff;">
                                 </div>
 
                                 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.5rem;margin-bottom:0.9rem;">
-                                    <select id="access-program-{{ module.module_id }}" onchange="filterAccessUsers({{ module.module_id }})" style="padding:0.35rem 0.5rem;font-size:0.85rem;border:1px solid var(--color-border);border-radius:6px;background:#fff;">
+                                    <select id="access-program-{{ module.module_id }}" data-access-filter="{{ module.module_id }}" style="padding:0.35rem 0.5rem;font-size:0.85rem;border:1px solid var(--color-border);border-radius:6px;background:#fff;">
                                         <option value="">All programmes</option>
                                         {% for program in access_programs %}
                                         <option value="{{ program }}">{{ program }}</option>
                                         {% endfor %}
                                     </select>
-                                    <select id="access-cohort-{{ module.module_id }}" onchange="filterAccessUsers({{ module.module_id }})" style="padding:0.35rem 0.5rem;font-size:0.85rem;border:1px solid var(--color-border);border-radius:6px;background:#fff;">
+                                    <select id="access-cohort-{{ module.module_id }}" data-access-filter="{{ module.module_id }}" style="padding:0.35rem 0.5rem;font-size:0.85rem;border:1px solid var(--color-border);border-radius:6px;background:#fff;">
                                         <option value="">All cohorts</option>
                                         {% for cohort in access_cohorts %}
                                         <option value="{{ cohort }}">{{ cohort }}</option>
                                         {% endfor %}
                                     </select>
-                                    <button type="button" class="btn-action btn-sm" onclick="selectAllAccess({{ module.module_id }}, true)">Select matching</button>
-                                    <button type="button" class="btn-action btn-sm" onclick="selectAllAccess({{ module.module_id }}, false)">Deselect matching</button>
+                                    <button type="button" class="btn-action btn-sm" data-select-access="{{ module.module_id }}" data-selected="true">Select matching</button>
+                                    <button type="button" class="btn-action btn-sm" data-select-access="{{ module.module_id }}" data-selected="false">Deselect matching</button>
                                     <span id="access-count-{{ module.module_id }}" class="muted" style="font-size:0.8rem;"></span>
                                 </div>
 
@@ -219,63 +219,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
-function validateCreate(form) {
-    const checked = form.querySelectorAll('input[name="module_programs"]:checked').length;
-    if (checked === 0) {
-        alert('Select at least one programme for the module.');
-        return false;
-    }
-    return true;
-}
-
-function togglePanel(id) {
-    const row = document.getElementById('panel-' + id);
-    row.hidden = !row.hidden;
-    if (!row.hidden) {
-        const search = document.getElementById('search-' + id);
-        if (search) { search.value = ''; filterModerators(id); }
-    }
-}
-
-function filterModerators(id) {
-    const q = document.getElementById('search-' + id).value.toLowerCase().trim();
-    document.querySelectorAll('#list-' + id + ' li').forEach(li => {
-        li.hidden = (q !== '' && !li.dataset.name.includes(q));
-    });
-}
-
-function selectAll(id, state) {
-    document.querySelectorAll('#list-' + id + ' li').forEach(li => {
-        if (!li.hidden) {
-            li.querySelector('input[type="checkbox"]').checked = state;
-        }
-    });
-}
-
-function filterAccessUsers(id) {
-    const q = document.getElementById('access-search-' + id).value.toLowerCase().trim();
-    const program = document.getElementById('access-program-' + id).value;
-    const cohort = document.getElementById('access-cohort-' + id).value;
-    let shown = 0;
-    document.querySelectorAll('#access-list-' + id + ' li').forEach(li => {
-        const matchesName = q === '' || li.dataset.name.includes(q);
-        const matchesProgram = program === '' || li.dataset.program === program;
-        const matchesCohort = cohort === '' || li.dataset.cohort === cohort;
-        const visible = matchesName && matchesProgram && matchesCohort;
-        li.hidden = !visible;
-        if (visible) { shown++; }
-    });
-    const counter = document.getElementById('access-count-' + id);
-    if (counter) { counter.textContent = shown + ' shown'; }
-}
-
-function selectAllAccess(id, state) {
-    document.querySelectorAll('#access-list-' + id + ' li').forEach(li => {
-        if (!li.hidden) {
-            li.querySelector('input[type="checkbox"]').checked = state;
-        }
-    });
-}
-</script>
+<script src="{{ url_for('static', filename='js/modules.js') }}" defer></script>
 {% endblock %}

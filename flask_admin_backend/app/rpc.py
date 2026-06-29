@@ -48,6 +48,25 @@ def _authorized():
     return bool(expected) and secrets.compare_digest(provided, expected)
 
 
+def _error_response(status_code, message):
+    return jsonify({"ok": False, "error": {"type": "HTTPError", "message": message}}), status_code
+
+
+@rpc_bp.errorhandler(400)
+def bad_request(error):
+    return _error_response(400, "Bad request.")
+
+
+@rpc_bp.errorhandler(401)
+def unauthorized(error):
+    return _error_response(401, "Unauthorized.")
+
+
+@rpc_bp.errorhandler(404)
+def not_found(error):
+    return _error_response(404, "Not found.")
+
+
 @rpc_bp.route("/health")
 def health():
     return jsonify({"ok": True})
@@ -59,10 +78,14 @@ def rpc():
         abort(401)
 
     payload = request.get_json(silent=True) or {}
+    if not isinstance(payload, dict):
+        abort(400)
     target_name = payload.get("target")
     method_name = payload.get("method")
     args = payload.get("args", []) or []
     kwargs = payload.get("kwargs", {}) or {}
+    if not isinstance(args, list) or not isinstance(kwargs, dict):
+        abort(400)
 
     target = REGISTRY.get(target_name)
     if target is None:
@@ -77,5 +100,16 @@ def rpc():
         result = method(*args, **kwargs)
     except ValueError as exc:
         return jsonify({"ok": False, "error": {"type": "ValueError", "message": str(exc)}})
+    except Exception:
+        current_app.logger.exception("Unhandled admin backend RPC error")
+        return jsonify(
+            {
+                "ok": False,
+                "error": {
+                    "type": "BackendError",
+                    "message": "Backend request failed.",
+                },
+            }
+        ), 500
 
     return jsonify({"ok": True, "result": to_jsonable(result)})

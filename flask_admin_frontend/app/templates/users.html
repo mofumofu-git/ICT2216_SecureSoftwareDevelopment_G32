@@ -91,7 +91,7 @@
                         </td>
                         <td>
                             <div class="action-cell action-cell-vertical">
-                                <button type="button" class="btn-action btn-sm" onclick="openModal('edit-user-{{ user.user_id }}')">Edit Details</button>
+                                <button type="button" class="btn-action btn-sm" data-modal-open="edit-user-{{ user.user_id }}">Edit Details</button>
                                 <form method="post" action="{{ url_for('main.users') }}">
                                     {{ csrf_field() }}
                                     <input type="hidden" name="action" value="set_role">
@@ -120,7 +120,7 @@
                                         <button type="submit" class="btn-action btn-sm">Disable</button>
                                     {% endif %}
                                 </form>
-                                <form method="post" action="{{ url_for('main.users') }}" onsubmit="return confirm('Delete {{ user.user_name }}? This also removes all their threads and comments.')">
+                                <form method="post" action="{{ url_for('main.users') }}" data-confirm="Delete {{ user.user_name }}? This also removes all their threads and comments.">
                                     {{ csrf_field() }}
                                     <input type="hidden" name="action" value="delete">
                                     <input type="hidden" name="user_id" value="{{ user.user_id }}">
@@ -138,7 +138,7 @@
                 <section class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="edit-user-title-{{ user.user_id }}">
                     <div class="modal-header">
                         <h2 id="edit-user-title-{{ user.user_id }}">Edit User Details</h2>
-                        <button type="button" class="modal-close" onclick="closeModal('edit-user-{{ user.user_id }}')" aria-label="Close">x</button>
+                        <button type="button" class="modal-close" data-modal-close="edit-user-{{ user.user_id }}" aria-label="Close">x</button>
                     </div>
                     <form method="post" action="{{ url_for('main.users') }}">
                         {{ csrf_field() }}
@@ -161,7 +161,7 @@
                             <input type="text" id="edit_cohort_{{ user.user_id }}" name="cohort" value="{{ user.cohort }}" maxlength="16" required>
                         </div>
                         <div class="modal-actions">
-                            <button type="button" class="btn-action" onclick="closeModal('edit-user-{{ user.user_id }}')">Cancel</button>
+                            <button type="button" class="btn-action" data-modal-close="edit-user-{{ user.user_id }}">Cancel</button>
                             <button type="submit" class="btn btn-primary">Save Details</button>
                         </div>
                     </form>

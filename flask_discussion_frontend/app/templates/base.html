@@ -11,7 +11,7 @@
         <div class="header-inner">
             <a class="logo" href="{{ url_for('main.modules') if current_user else url_for('auth.login') }}">CourseDiscuss Flask</a>
             {% if current_user %}
-            <button type="button" class="menu-toggle" aria-label="Toggle navigation" aria-controls="discussion-navigation" aria-expanded="false" onclick="toggleNavigation(this)">
+            <button type="button" class="menu-toggle" aria-label="Toggle navigation" aria-controls="discussion-navigation" aria-expanded="false">
                 <span></span>
                 <span></span>
                 <span></span>
@@ -102,54 +102,6 @@
     {% else %}
     {% block public_content %}{% endblock %}
     {% endif %}
-    <script>
-    function openModal(id) {
-        const modal = document.getElementById(id);
-        if (modal) modal.hidden = false;
-    }
-
-    function closeModal(id) {
-        const modal = document.getElementById(id);
-        if (modal) modal.hidden = true;
-    }
-
-    function closeNavigation() {
-        const nav = document.getElementById("discussion-navigation");
-        const toggle = document.querySelector(".menu-toggle");
-        if (nav) {
-            nav.classList.remove("is-open");
-            nav.querySelectorAll("details[open]").forEach((group) => group.removeAttribute("open"));
-        }
-        if (toggle) toggle.setAttribute("aria-expanded", "false");
-    }
-
-    function toggleNavigation(button) {
-        const nav = document.getElementById(button.getAttribute("aria-controls"));
-        if (!nav) return;
-
-        const shouldOpen = button.getAttribute("aria-expanded") !== "true";
-        button.setAttribute("aria-expanded", String(shouldOpen));
-        nav.classList.toggle("is-open", shouldOpen);
-    }
-
-    document.addEventListener("click", (event) => {
-        if (event.target.classList.contains("modal-backdrop")) {
-            event.target.hidden = true;
-        }
-
-        if (
-            !event.target.closest(".site-header") &&
-            document.getElementById("discussion-navigation")?.classList.contains("is-open")
-        ) {
-            closeNavigation();
-        }
-    });
-
-    document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape") {
-            closeNavigation();
-        }
-    });
-    </script>
+    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 </body>
 </html>

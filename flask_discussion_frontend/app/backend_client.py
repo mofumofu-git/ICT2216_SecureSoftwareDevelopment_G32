@@ -31,14 +31,30 @@ def _wrap(value):
 def rpc_call(target, method, args, kwargs):
     base_url = current_app.config["BACKEND_URL"].rstrip("/")
     token = current_app.config["INTERNAL_TOKEN"]
-    response = requests.post(
-        f"{base_url}/rpc",
-        json={"target": target, "method": method, "args": list(args), "kwargs": kwargs},
-        headers={"X-Internal-Token": token},
-        timeout=30,
-    )
-    response.raise_for_status()
-    payload = response.json()
+    try:
+        response = requests.post(
+            f"{base_url}/rpc",
+            json={"target": target, "method": method, "args": list(args), "kwargs": kwargs},
+            headers={"X-Internal-Token": token},
+            timeout=30,
+        )
+    except requests.RequestException as exc:
+        current_app.logger.exception("Discussion backend RPC request failed")
+        raise BackendError("Backend service unavailable.") from exc
+
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        current_app.logger.warning("Discussion backend returned a non-JSON response")
+        try:
+            response.raise_for_status()
+        except requests.RequestException as status_exc:
+            raise BackendError("Backend request failed.") from status_exc
+        raise BackendError("Backend returned an invalid response.") from exc
+
+    if not response.ok:
+        error = payload.get("error", {}) if isinstance(payload, dict) else {}
+        raise BackendError(error.get("message", "Backend request failed."))
     if not payload.get("ok"):
         error = payload.get("error", {})
         if error.get("type") == "ValueError":
