@@ -7,15 +7,18 @@ class AuthService:
         self.admin_repository = admin_repository or AdminRepository()
 
     def authenticate_admin(self, email, password):
-        # TODO: password verification temporarily disabled — re-enable the
-        # verify_password() check once the password feature is implemented.
-        if not email:
-            raise ValueError("Please enter your email.")
-
-        admin = self.admin_repository.find_by_email(email)
-        if admin is None:
+        if not email or not password:
             raise ValueError("Invalid email or password.")
 
-        return admin
+        admin = self.admin_repository.find_by_email(email)
+        if admin is None or not verify_password(admin.admin_password, password):
+            raise ValueError("Invalid email or password.")
+
+        return {
+            "admin_id": int(admin.admin_id),
+            "admin_email": admin.admin_email,
+            "admin_name": admin.admin_name,
+        }
+
 
 auth_service = AuthService()

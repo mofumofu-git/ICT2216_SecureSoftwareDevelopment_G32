@@ -35,16 +35,22 @@ class AuthService:
         return self.user_repository.insert_user(user)
 
     def authenticate_user(self, email, password):
-        # TODO: password verification temporarily disabled — re-enable the
-        # verify_password() check once the password feature is implemented.
-        if not email:
-            raise ValueError("Please enter your email.")
+        if not email or not password:
+            raise ValueError("Invalid email or password.")
         user = self.get_user_by_email(email)
-        if user is None:
+        if user is None or not verify_password(user["user_password"], password):
             raise ValueError("Invalid email or password.")
         if user.get("account_status") != "active":
             raise ValueError("This account is disabled.")
-        return user
+
+        return {
+            "user_id": int(user["user_id"]),
+            "user_email": user["user_email"],
+            "user_name": user["user_name"],
+            "is_moderator": bool(user.get("is_moderator", False)),
+            "points_count": int(user.get("points_count", 0)),
+            "account_status": user.get("account_status", "active"),
+        }
 
     def create_password_reset(self, email, base_url):
         self._validate_email_settings()
