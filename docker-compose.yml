@@ -1,3 +1,9 @@
+x-default-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
 
   # ── Discussion frontend (Flask, presentation tier) ────────────────────────
@@ -26,6 +32,7 @@ services:
       discussion_link:
         ipv4_address: 10.10.1.10
     restart: unless-stopped
+    logging: *default-logging
 
   # ── Discussion backend (Flask, logic + data tier) ─────────────────────────
   # No published ports. Reachable only by discussion_frontend (discussion_link).
@@ -61,6 +68,7 @@ services:
         ipv4_address: 10.10.3.20
       mail_egress:
     restart: unless-stopped
+    logging: *default-logging
 
   # ── Admin frontend (Flask, presentation tier) ─────────────────────────────
   admin_frontend:
@@ -86,6 +94,7 @@ services:
       admin_link:
         ipv4_address: 10.10.2.10
     restart: unless-stopped
+    logging: *default-logging
 
   # ── Admin backend (Flask, logic + data tier) ──────────────────────────────
   admin_backend:
@@ -112,6 +121,7 @@ services:
       admin_data:
         ipv4_address: 10.10.4.20
     restart: unless-stopped
+    logging: *default-logging
 
   # ── Database (MySQL 8) ────────────────────────────────────────────────────
   # No published ports. Only the two backends share a network with it; neither
@@ -136,6 +146,7 @@ services:
       admin_data:
         ipv4_address: 10.10.4.30
     restart: unless-stopped
+    logging: *default-logging
 
 networks:
   # Internet-facing: only the frontends attach here (plus their published ports).

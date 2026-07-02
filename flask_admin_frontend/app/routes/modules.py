@@ -2,6 +2,7 @@ from flask import current_app, render_template, request
 
 from . import main_bp
 from ..auth import login_required
+from ..security_logging import log_security_event
 from ..services.modules import module_service
 
 
@@ -18,7 +19,8 @@ def modules():
             name = request.form.get("module_name", "").strip()
             programs = [p.strip() for p in request.form.getlist("module_programs") if p.strip()]
             try:
-                module_service.create_module(name, programs)
+                created_module_id = module_service.create_module(name, programs)
+                _log_admin_action("create_module", "success", target_module_id=created_module_id)
                 success = f'Module "{name}" created.'
             except ValueError as exc:
                 error = str(exc)
@@ -46,6 +48,12 @@ def modules():
             moderator_ids = [int(v) for v in request.form.getlist("moderator_ids") if v.isdigit()]
             try:
                 module_service.update_module_moderators(module_id, moderator_ids)
+                _log_admin_action(
+                    "update_module_moderators",
+                    "success",
+                    target_module_id=module_id,
+                    assignment_count=len(moderator_ids),
+                )
                 success = "Moderator assignments saved."
             except ValueError as exc:
                 error = str(exc)
@@ -58,6 +66,12 @@ def modules():
             user_ids = [int(v) for v in request.form.getlist("user_ids") if v.isdigit()]
             try:
                 module_service.update_module_access_users(module_id, user_ids)
+                _log_admin_action(
+                    "update_module_access",
+                    "success",
+                    target_module_id=module_id,
+                    assignment_count=len(user_ids),
+                )
                 success = "Module access saved."
             except ValueError as exc:
                 error = str(exc)
@@ -69,6 +83,7 @@ def modules():
             module_id = _form_int("module_id")
             try:
                 module_service.delete_module(module_id)
+                _log_admin_action("delete_module", "success", target_module_id=module_id)
                 success = "Module deleted."
             except ValueError as exc:
                 error = str(exc)
@@ -92,3 +107,12 @@ def _form_int(field_name):
         return int(request.form.get(field_name, "0") or 0)
     except ValueError:
         return 0
+
+
+def _log_admin_action(action, outcome, **details):
+    log_security_event(
+        "admin_action",
+        outcome=outcome,
+        action=action,
+        **details,
+    )

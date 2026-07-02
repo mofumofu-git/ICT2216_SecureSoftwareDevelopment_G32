@@ -3,12 +3,18 @@ from flask import Flask
 from .auth import auth_bp, current_user
 from .routes import main_bp
 from .security_controls import register_security_controls
+from .security_logging import configure_security_logging
 
 
 def create_app():
     app = Flask(__name__)
     app.config.from_object("app.config.Config")
 
+    configure_security_logging(
+        app,
+        "discussion_frontend",
+        actor_session_key="user_id",
+    )
     register_security_controls(app, login_endpoint="auth.login", session_key="user_id")
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)

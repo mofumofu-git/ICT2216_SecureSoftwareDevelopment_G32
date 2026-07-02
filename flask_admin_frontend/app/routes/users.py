@@ -2,6 +2,7 @@ from flask import current_app, render_template, request
 
 from . import main_bp
 from ..auth import login_required
+from ..security_logging import log_security_event
 from ..services.users import user_service
 
 
@@ -22,7 +23,8 @@ def users():
             cohort = request.form.get("cohort", "").strip()
 
             try:
-                user_service.create_user(name, email, password, False, enrolled_program, cohort)
+                created_user_id = user_service.create_user(name, email, password, False, enrolled_program, cohort)
+                _log_admin_action("create_user", "success", target_user_id=created_user_id)
                 success = f'User "{name}" created successfully.'
             except ValueError as exc:
                 error = str(exc)
@@ -35,6 +37,12 @@ def users():
             is_moderator = request.form.get("is_moderator", "0") == "1"
             try:
                 user_service.update_user_moderator_status(user_id, is_moderator)
+                _log_admin_action(
+                    "change_user_role",
+                    "success",
+                    target_user_id=user_id,
+                    assigned_role="moderator" if is_moderator else "student",
+                )
                 success = "User role updated."
             except ValueError as exc:
                 error = str(exc)
@@ -62,6 +70,12 @@ def users():
             account_status = request.form.get("account_status", "active")
             try:
                 user_service.update_user_account_status(user_id, account_status)
+                _log_admin_action(
+                    "change_user_status",
+                    "success",
+                    target_user_id=user_id,
+                    account_status=account_status,
+                )
                 success = "User account status updated."
             except ValueError as exc:
                 error = str(exc)
@@ -73,6 +87,7 @@ def users():
             user_id = _form_int("user_id")
             try:
                 user_service.delete_user(user_id)
+                _log_admin_action("delete_user", "success", target_user_id=user_id)
                 success = "User deleted."
             except ValueError as exc:
                 error = str(exc)
@@ -93,3 +108,12 @@ def _form_int(field_name):
         return int(request.form.get(field_name, "0") or 0)
     except ValueError:
         return 0
+
+
+def _log_admin_action(action, outcome, **details):
+    log_security_event(
+        "admin_action",
+        outcome=outcome,
+        action=action,
+        **details,
+    )

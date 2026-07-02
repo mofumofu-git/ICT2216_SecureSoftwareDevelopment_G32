@@ -1,0 +1,165 @@
+from __future__ import annotations
+
+import json
+import logging
+import re
+import sys
+import unittest
+from contextlib import contextmanager
+from pathlib import Path
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def clear_app_package():
+    for module_name in list(sys.modules):
+        if module_name == "app" or module_name.startswith("app."):
+            del sys.modules[module_name]
+
+
+@contextmanager
+def project_imports(project_dir):
+    clear_app_package()
+    sys.path.insert(0, str(ROOT / project_dir))
+    try:
+        yield
+    finally:
+        sys.path.remove(str(ROOT / project_dir))
+        clear_app_package()
+
+
+class CaptureHandler(logging.Handler):
+    def __init__(self):
+        super().__init__()
+        self.records = []
+
+    def emit(self, record):
+        self.records.append(record)
+
+    @property
+    def events(self):
+        return [record.security_event for record in self.records if hasattr(record, "security_event")]
+
+
+def extract_csrf_token(response):
+    match = re.search(r'name="csrf_token" value="([^"]+)"', response.get_data(as_text=True))
+    if match is None:
+        raise AssertionError("CSRF token not found")
+    return match.group(1)
+
+
+class SecurityLoggingTests(unittest.TestCase):
+    def test_frontends_log_authentication_and_csrf_events_without_credentials(self):
+        cases = (
+            ("flask_discussion_frontend", "authenticate_user"),
+            ("flask_admin_frontend", "authenticate_admin"),
+        )
+        for project_dir, method_name in cases:
+            with self.subTest(project_dir=project_dir), project_imports(project_dir):
+                import app
+
+                flask_app = app.create_app()
+                flask_app.config.update(TESTING=True)
+                capture = CaptureHandler()
+                flask_app.extensions["security_logging"]["logger"].handlers = [capture]
+                client = flask_app.test_client()
+
+                login_page = client.get("/login")
+                csrf_token = extract_csrf_token(login_page)
+
+                missing_csrf = client.post(
+                    "/login",
+                    data={"email": "attacker@example.com", "password": "never-log-this"},
+                )
+                self.assertEqual(missing_csrf.status_code, 400)
+
+                auth_service = sys.modules["app.auth.routes"].auth_service
+                with patch.object(auth_service, method_name, side_effect=ValueError("Invalid credentials")):
+                    failed_login = client.post(
+                        "/login",
+                        data={
+                            "email": "attacker@example.com",
+                            "password": "never-log-this",
+                            "csrf_token": csrf_token,
+                        },
+                    )
+                self.assertEqual(failed_login.status_code, 200)
+
+                event_names = [event["event"] for event in capture.events]
+                self.assertIn("csrf_validation_failed", event_names)
+                self.assertIn("authn_login_failure", event_names)
+                serialized_events = json.dumps(capture.events)
+                self.assertNotIn("attacker@example.com", serialized_events)
+                self.assertNotIn("never-log-this", serialized_events)
+                auth_event = next(event for event in capture.events if event["event"] == "authn_login_failure")
+                self.assertRegex(auth_event["subject"], r"^sha256:[0-9a-f]{16}$")
+
+    def test_backends_log_invalid_service_authentication(self):
+        for project_dir in ("flask_discussion_backend", "flask_admin_backend"):
+            with self.subTest(project_dir=project_dir), project_imports(project_dir):
+                import app
+
+                flask_app = app.create_app()
+                flask_app.config.update(TESTING=True)
+                capture = CaptureHandler()
+                flask_app.extensions["security_logging"]["logger"].handlers = [capture]
+
+                response = flask_app.test_client().post(
+                    "/rpc",
+                    json={"target": "auth_service", "method": "authenticate_user"},
+                    headers={"X-Internal-Token": "invalid-secret-value"},
+                )
+
+                self.assertEqual(response.status_code, 401)
+                event = next(
+                    item for item in capture.events if item["event"] == "service_authentication_failure"
+                )
+                self.assertEqual(event["outcome"], "failure")
+                self.assertNotIn("invalid-secret-value", json.dumps(capture.events))
+
+    def test_security_logger_sanitizes_injection_and_redacts_sensitive_fields(self):
+        with project_imports("flask_discussion_frontend"):
+            import app
+            from app.security_logging import SecurityJsonFormatter, log_security_event
+
+            flask_app = app.create_app()
+            flask_app.config.update(TESTING=True)
+            capture = CaptureHandler()
+            flask_app.extensions["security_logging"]["logger"].handlers = [capture]
+
+            with flask_app.test_request_context("/login"):
+                log_security_event(
+                    "test_security_event",
+                    outcome="failure",
+                    note="first line\r\nFORGED EVENT",
+                    password="never-log-this",
+                    authorization="Bearer never-log-this",
+                    csrf_token="never-log-this",
+                )
+
+            record = capture.records[-1]
+            event = record.security_event
+            self.assertNotIn("\r", event["note"])
+            self.assertNotIn("\n", event["note"])
+            self.assertEqual(event["password"], "[REDACTED]")
+            self.assertEqual(event["authorization"], "[REDACTED]")
+            self.assertEqual(event["csrf_token"], "[REDACTED]")
+
+            encoded = SecurityJsonFormatter().format(record)
+            self.assertEqual(len(encoded.splitlines()), 1)
+            self.assertEqual(json.loads(encoded)["event"], "test_security_event")
+
+    def test_logging_failure_does_not_break_application_code(self):
+        with project_imports("flask_admin_frontend"):
+            import app
+            from app.security_logging import log_security_event
+
+            flask_app = app.create_app()
+            logger = flask_app.extensions["security_logging"]["logger"]
+            with flask_app.app_context(), patch.object(logger, "log", side_effect=RuntimeError("log unavailable")):
+                log_security_event("test_failure", outcome="failure")
+
+if __name__ == "__main__":
+    unittest.main()

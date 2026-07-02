@@ -2,6 +2,7 @@ from flask import abort, redirect, render_template, url_for
 
 from . import main_bp
 from ..auth import current_user, login_required
+from ..security_logging import log_security_event
 from ..services.reports import report_service
 
 
@@ -29,6 +30,7 @@ def moderator_hide_comment(report_id):
     if result == "invalid_target":
         abort(400)
 
+    _log_moderator_action("hide_comment", report_id, user["id"])
     return redirect(url_for("main.moderator_reports"))
 
 
@@ -45,6 +47,7 @@ def moderator_delete_comment(report_id):
     if result == "invalid_target":
         abort(400)
 
+    _log_moderator_action("delete_comment", report_id, user["id"])
     return redirect(url_for("main.moderator_reports"))
 
 
@@ -61,6 +64,7 @@ def moderator_delete_thread(report_id):
     if result == "invalid_target":
         abort(400)
 
+    _log_moderator_action("delete_thread", report_id, user["id"])
     return redirect(url_for("main.moderator_reports"))
 
 
@@ -75,4 +79,15 @@ def moderator_dismiss_report(report_id):
     if result == "not_found":
         abort(404)
 
+    _log_moderator_action("dismiss_report", report_id, user["id"])
     return redirect(url_for("main.moderator_reports"))
+
+
+def _log_moderator_action(action, report_id, moderator_id):
+    log_security_event(
+        "moderator_action",
+        outcome="success",
+        actor_id=moderator_id,
+        action=action,
+        target_report_id=report_id,
+    )

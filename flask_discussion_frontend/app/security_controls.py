@@ -1,3 +1,4 @@
+import logging
 import secrets
 import time
 from collections import defaultdict, deque
@@ -8,6 +9,7 @@ from flask import abort, redirect, render_template, request, session, url_for
 from markupsafe import Markup
 
 from .auth.session import SESSION_LAST_ACTIVITY_KEY, validate_authenticated_session
+from .security_logging import log_security_event
 
 
 CSRF_SESSION_KEY = "csrf_token"
@@ -63,6 +65,12 @@ def csrf_field():
 def verify_csrf_token():
     submitted = request.form.get("csrf_token", "")
     if not secrets.compare_digest(get_csrf_token(), submitted):
+        log_security_event(
+            "csrf_validation_failed",
+            outcome="failure",
+            level=logging.WARNING,
+            reason="missing_or_invalid_token",
+        )
         abort(400)
 
 
@@ -75,8 +83,17 @@ def register_security_controls(app, login_endpoint, session_key):
         if request.endpoint == "static":
             return None
 
+        actor_id = session.get(session_key)
         session_status = validate_authenticated_session(idle_timeout_seconds)
         if session_status in {"invalid", "expired"} and request.endpoint != login_endpoint:
+            log_security_event(
+                "session_validation_failed",
+                outcome="failure",
+                level=logging.WARNING,
+                actor_type="user",
+                actor_id=actor_id,
+                reason=session_status,
+            )
             return redirect(url_for(login_endpoint))
 
         if request.method == "POST":
@@ -113,4 +130,10 @@ def register_security_controls(app, login_endpoint, session_key):
 
     @app.errorhandler(500)
     def server_error(error):
+        log_security_event(
+            "application_error",
+            outcome="error",
+            level=logging.ERROR,
+            reason="unhandled_frontend_exception",
+        )
         return render_template("error.html", status_code=500, title="Something went wrong"), 500
