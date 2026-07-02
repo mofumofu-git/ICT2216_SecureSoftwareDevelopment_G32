@@ -1,8 +1,11 @@
 import hashlib
 import json
 import logging
+import os
 import re
 from datetime import datetime, timezone
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 from flask import current_app, has_app_context, has_request_context, request, session
 
@@ -29,11 +32,32 @@ def configure_security_logging(
     logger = logging.getLogger(f"security.{service_name}")
     logger.setLevel(logging.INFO)
     logger.propagate = False
+    for existing_handler in logger.handlers:
+        existing_handler.close()
     logger.handlers.clear()
 
-    handler = logging.StreamHandler()
-    handler.setFormatter(SecurityJsonFormatter())
-    logger.addHandler(handler)
+    formatter = SecurityJsonFormatter()
+
+    stream_handler = logging.StreamHandler()
+    stream_handler.setFormatter(formatter)
+    logger.addHandler(stream_handler)
+
+    log_path = os.environ.get("SECURITY_LOG_PATH")
+    if log_path:
+        try:
+            Path(log_path).parent.mkdir(parents=True, exist_ok=True)
+            file_handler = RotatingFileHandler(
+                log_path,
+                maxBytes=int(os.environ.get("SECURITY_LOG_MAX_BYTES", str(10 * 1024 * 1024))),
+                backupCount=int(os.environ.get("SECURITY_LOG_BACKUP_COUNT", "5")),
+                encoding="utf-8",
+            )
+            file_handler.setFormatter(formatter)
+            logger.addHandler(file_handler)
+            os.chmod(log_path, 0o600)
+        except (OSError, ValueError):
+            # Keep stderr logging available if the persistent volume is unavailable.
+            pass
 
     app.extensions["security_logging"] = {
         "logger": logger,
@@ -127,4 +151,3 @@ def _sanitize_field(key, value):
     if isinstance(value, (list, tuple, set)):
         return [_sanitize_field(key, item) for item in value]
     return sanitize_log_value(value)
-

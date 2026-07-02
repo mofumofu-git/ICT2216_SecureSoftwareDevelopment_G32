@@ -21,8 +21,10 @@ services:
       SESSION_IDLE_TIMEOUT_SECONDS: "1800"
       BACKEND_URL: "http://10.10.1.20:8000"
       INTERNAL_TOKEN: "dev-internal-token-change-me"
+      SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
     volumes:
       - ./flask_discussion_frontend:/app
+      - discussion_frontend_security_logs:/var/log/security
     depends_on:
       discussion_backend:
         condition: service_started
@@ -56,8 +58,10 @@ services:
       SMTP_USER: "${SMTP_USER:-}"
       SMTP_PASS: "${SMTP_PASS:-}"
       SMTP_TLS: "${SMTP_TLS:-1}"
+      SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
     volumes:
       - ./flask_discussion_backend:/app
+      - discussion_backend_security_logs:/var/log/security
     depends_on:
       db:
         condition: service_healthy
@@ -83,8 +87,14 @@ services:
       SESSION_IDLE_TIMEOUT_SECONDS: "1800"
       BACKEND_URL: "http://10.10.2.20:8000"
       INTERNAL_TOKEN: "dev-internal-token-change-me"
+      SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
+      SECURITY_LOG_SOURCE_ROOT: "/var/log/security-sources"
     volumes:
       - ./flask_admin_frontend:/app
+      - admin_frontend_security_logs:/var/log/security
+      - discussion_frontend_security_logs:/var/log/security-sources/discussion_frontend:ro
+      - discussion_backend_security_logs:/var/log/security-sources/discussion_backend:ro
+      - admin_backend_security_logs:/var/log/security-sources/admin_backend:ro
     depends_on:
       admin_backend:
         condition: service_started
@@ -110,8 +120,10 @@ services:
       SITE_DB_NAME: website
       DB_USER: root
       DB_PASS: ""
+      SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
     volumes:
       - ./flask_admin_backend:/app
+      - admin_backend_security_logs:/var/log/security
     depends_on:
       db:
         condition: service_healthy
@@ -188,3 +200,9 @@ networks:
   # No backend ports are published, so this does not expose the Flask backend.
   mail_egress:
     driver: bridge
+
+volumes:
+  discussion_frontend_security_logs:
+  discussion_backend_security_logs:
+  admin_frontend_security_logs:
+  admin_backend_security_logs:
