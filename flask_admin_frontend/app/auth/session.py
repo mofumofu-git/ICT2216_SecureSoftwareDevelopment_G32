@@ -3,7 +3,7 @@ import secrets
 import time
 from functools import wraps
 
-from flask import redirect, request, session, url_for
+from flask import abort, redirect, request, session, url_for
 
 from ..backend_client import RemoteService
 
@@ -159,6 +159,19 @@ def login_required(view):
     def wrapped_view(*args, **kwargs):
         if current_admin() is None:
             return redirect(url_for("auth.login"))
+        return view(*args, **kwargs)
+
+    return wrapped_view
+
+
+def administrator_required(view):
+    @wraps(view)
+    def wrapped_view(*args, **kwargs):
+        admin = current_admin()
+        if admin is None:
+            return redirect(url_for("auth.login"))
+        if admin.get("role") != ROLE_ADMINISTRATOR:
+            abort(403)
         return view(*args, **kwargs)
 
     return wrapped_view

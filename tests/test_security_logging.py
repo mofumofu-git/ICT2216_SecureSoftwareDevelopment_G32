@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import sys
+import tempfile
 import unittest
 from contextlib import contextmanager
 from pathlib import Path
@@ -43,6 +45,12 @@ class CaptureHandler(logging.Handler):
         return [record.security_event for record in self.records if hasattr(record, "security_event")]
 
 
+def install_capture_handler(logger, capture):
+    for handler in logger.handlers:
+        handler.close()
+    logger.handlers = [capture]
+
+
 def extract_csrf_token(response):
     match = re.search(r'name="csrf_token" value="([^"]+)"', response.get_data(as_text=True))
     if match is None:
@@ -51,6 +59,53 @@ def extract_csrf_token(response):
 
 
 class SecurityLoggingTests(unittest.TestCase):
+    def test_security_logger_persists_json_lines_when_path_is_configured(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            log_path = Path(temp_dir) / "security.jsonl"
+            with patch.dict(os.environ, {"SECURITY_LOG_PATH": str(log_path)}), project_imports(
+                "flask_admin_frontend"
+            ):
+                import app
+                from app.security_logging import log_security_event
+
+                flask_app = app.create_app()
+                with flask_app.app_context():
+                    log_security_event("persistent_test", outcome="success")
+
+                for handler in flask_app.extensions["security_logging"]["logger"].handlers:
+                    handler.flush()
+
+                events = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
+                self.assertEqual(events[-1]["event"], "persistent_test")
+                self.assertEqual(events[-1]["service"], "admin_frontend")
+
+    def test_admin_log_stream_combines_history_and_new_events(self):
+        with tempfile.TemporaryDirectory() as temp_dir, project_imports("flask_admin_frontend"):
+            from app.routes.security_logs import SERVICES, stream_security_logs
+
+            paths = {service: Path(temp_dir) / f"{service}.jsonl" for service in SERVICES}
+            paths["discussion_backend"].write_text(
+                json.dumps({"timestamp": "2026-01-01T00:00:00Z", "event": "history", "service": "forged"})
+                + "\n",
+                encoding="utf-8",
+            )
+            generator = stream_security_logs(paths, poll_seconds=0.001, heartbeat_seconds=60)
+            try:
+                self.assertIn("event: ready", next(generator))
+                historical = next(generator)
+                self.assertIn('"event":"history"', historical)
+                self.assertIn('"service":"discussion_backend"', historical)
+
+                paths["admin_backend"].write_text(
+                    json.dumps({"timestamp": "2026-01-01T00:00:01Z", "event": "new_event"}) + "\n",
+                    encoding="utf-8",
+                )
+                live = next(generator)
+                self.assertIn('"event":"new_event"', live)
+                self.assertIn('"service":"admin_backend"', live)
+            finally:
+                generator.close()
+
     def test_frontends_log_authentication_and_csrf_events_without_credentials(self):
         cases = (
             ("flask_discussion_frontend", "authenticate_user"),
@@ -63,7 +118,7 @@ class SecurityLoggingTests(unittest.TestCase):
                 flask_app = app.create_app()
                 flask_app.config.update(TESTING=True)
                 capture = CaptureHandler()
-                flask_app.extensions["security_logging"]["logger"].handlers = [capture]
+                install_capture_handler(flask_app.extensions["security_logging"]["logger"], capture)
                 client = flask_app.test_client()
 
                 login_page = client.get("/login")
@@ -104,7 +159,7 @@ class SecurityLoggingTests(unittest.TestCase):
                 flask_app = app.create_app()
                 flask_app.config.update(TESTING=True)
                 capture = CaptureHandler()
-                flask_app.extensions["security_logging"]["logger"].handlers = [capture]
+                install_capture_handler(flask_app.extensions["security_logging"]["logger"], capture)
 
                 response = flask_app.test_client().post(
                     "/rpc",
@@ -127,7 +182,7 @@ class SecurityLoggingTests(unittest.TestCase):
             flask_app = app.create_app()
             flask_app.config.update(TESTING=True)
             capture = CaptureHandler()
-            flask_app.extensions["security_logging"]["logger"].handlers = [capture]
+            install_capture_handler(flask_app.extensions["security_logging"]["logger"], capture)
 
             with flask_app.test_request_context("/login"):
                 log_security_event(

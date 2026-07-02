@@ -999,3 +999,224 @@ input[type="checkbox"] {
         padding: 0.6rem 0.5rem;
     }
 }
+
+/* Live security log console */
+.log-page {
+    max-width: 1440px;
+}
+
+.log-heading,
+.log-toolbar,
+.log-entry-meta {
+    align-items: center;
+    display: flex;
+}
+
+.log-heading {
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.stream-status {
+    background: #eef0ec;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    color: var(--color-text-muted);
+    flex: 0 0 auto;
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 0.35rem 0.7rem;
+}
+
+.stream-status.is-live {
+    background: #edf8f0;
+    border-color: #a6d7b4;
+    color: var(--color-success);
+}
+
+.log-toolbar {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius) var(--radius) 0 0;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    padding: 0.75rem 1rem;
+}
+
+.log-toolbar label {
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.log-toolbar select {
+    background: #fff;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    color: var(--color-text);
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 0.45rem 2rem 0.45rem 0.6rem;
+}
+
+.log-toolbar .log-search {
+    background: #fff;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    color: var(--color-text);
+    /* flex: 1 1 14rem; */
+    font-size: 0.85rem;
+    min-width: 10rem;
+    padding: 0.45rem 0.6rem;
+    width: auto;
+}
+
+.time-header-label {
+    vertical-align: middle;
+}
+
+.log-time-sort-control {
+    align-items: center;
+    background: #fff;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 6px;
+    display: inline-flex;
+    height: 1.75rem;
+    justify-content: center;
+    margin-left: 0.35rem;
+    position: relative;
+    vertical-align: middle;
+    width: 1.75rem;
+}
+
+.log-time-sort-control:focus-within {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px rgb(47 93 98 / 0.15);
+}
+
+.log-time-sort-icon {
+    color: var(--color-primary-dark);
+    font-size: 1rem;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.log-time-sort {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    color: transparent;
+    cursor: pointer;
+    font: inherit;
+    height: 100%;
+    inset: 0;
+    outline: 0;
+    position: absolute;
+    width: 100%;
+}
+
+.log-time-sort option {
+    color: var(--color-text);
+}
+
+.log-toolbar #clear-logs {
+    margin-left: auto;
+}
+
+.log-viewer {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 0 0 var(--radius) var(--radius);
+    /* color: var(--color-text); */
+    height: min(68vh, 760px);
+    min-height: 420px;
+    overflow: auto;
+    padding: 0;
+}
+
+.log-empty {
+    color: #9ca3af;
+    margin: 1rem;
+    text-align: center;
+}
+
+.log-table {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.75rem;
+    min-width: 100%;
+    width: max-content;
+}
+
+.log-table th,
+.log-table td {
+    border-bottom: 1px solid var(--color-border);
+    max-width: 24rem;
+    overflow-wrap: anywhere;
+    padding: 0.65rem 0.75rem;
+    text-align: left;
+    /* vertical-align: top; */
+}
+
+.log-table th {
+    background: #eef1ed;
+    color: var(--color-text);
+    font-weight: 700;
+    position: sticky;
+    top: 0;
+    white-space: nowrap;
+    z-index: 1;
+}
+
+.log-table tbody tr:nth-child(even) {
+    background: #f8f9f7;
+}
+
+.log-service,
+.log-outcome {
+    border-radius: 999px;
+    display: inline-block;
+    padding: 0.12rem 0.45rem;
+}
+
+.log-service {
+    background: #263244;
+    color: #bfdbfe;
+}
+
+.log-outcome-success {
+    background: #133c2a;
+    color: #86efac;
+}
+
+.log-outcome-failure,
+.log-outcome-blocked,
+.log-outcome-error {
+    background: #4c1d24;
+    color: #fda4af;
+}
+
+/* .log-event-name {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9rem;
+} */
+
+@media (max-width: 600px) {
+    .log-heading {
+        align-items: flex-start;
+    }
+
+    .log-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .log-toolbar #clear-logs {
+        margin-left: 0;
+    }
+
+    .log-viewer {
+        min-height: 360px;
+    }
+}
