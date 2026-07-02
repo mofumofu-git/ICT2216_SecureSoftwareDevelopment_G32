@@ -171,11 +171,18 @@ class SecurityLoggingTests(unittest.TestCase):
                     for handler in logger.handlers:
                         handler.flush()
 
-                events = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
-                self.assertEqual(events[-1]["event_name"], "persistent_test")
-                self.assertIsInstance(events[-1]["log_id"], int)
-                self.assertGreater(events[-1]["log_id"], 0)
-                self.assertEqual(events[-1]["service"], "admin_frontend")
+                    events = [
+                        json.loads(line)
+                        for line in log_path.read_text(encoding="utf-8").splitlines()
+                    ]
+                    self.assertEqual(events[-1]["event_name"], "persistent_test")
+                    self.assertIsInstance(events[-1]["log_id"], int)
+                    self.assertGreater(events[-1]["log_id"], 0)
+                    self.assertEqual(events[-1]["service"], "admin_frontend")
+                finally:
+                    for handler in logger.handlers:
+                        handler.close()
+                    logger.handlers.clear()
 
     def test_admin_log_stream_combines_history_and_new_events(self):
         with tempfile.TemporaryDirectory() as temp_dir, project_imports("flask_admin_frontend"):
