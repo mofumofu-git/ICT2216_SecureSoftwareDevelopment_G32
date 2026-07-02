@@ -6,20 +6,65 @@ on:
   pull_request:
     branches: ["main", "master"]
 
+permissions:
+  contents: read
+
+env:
+  FLASK_SECRET_KEY: ci-test-secret
+  DB_HOST: 127.0.0.1
+  DB_PORT: "3306"
+  DB_USER: root
+  DB_PASS: ""
+  DB_NAME: website
+  ADMIN_DB_NAME: admin
+  SITE_DB_NAME: website
+
 jobs:
-  test-flask-apps:
-    name: Test Flask websites
+  syntax:
+    name: Python syntax
     runs-on: ubuntu-latest
 
-    env:
-      FLASK_SECRET_KEY: ci-test-secret
-      DB_HOST: 127.0.0.1
-      DB_PORT: "3306"
-      DB_USER: root
-      DB_PASS: ""
-      DB_NAME: website
-      ADMIN_DB_NAME: admin
-      SITE_DB_NAME: website
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check Python syntax
+        run: python -m compileall flask_discussion_frontend flask_discussion_backend flask_admin_frontend flask_admin_backend tests
+
+  tests:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Admin services
+            path: tests/test_admin_services.py
+          - name: Admin services detailed
+            path: tests/test_admin_services_detailed.py
+          - name: Discussion services
+            path: tests/test_discussion_services.py
+          - name: Discussion services detailed
+            path: tests/test_discussion_services_detailed.py
+          - name: Error handling
+            path: tests/test_error_handling.py
+          - name: Frontend routes
+            path: tests/test_frontend_routes_detailed.py
+          - name: Repositories
+            path: tests/test_repositories_detailed.py
+          - name: Security logging
+            path: tests/test_security_logging.py
+          - name: Flask smoke tests
+            path: tests/test_smoke_flask_apps.py
+          - name: Transport and infrastructure
+            path: tests/test_transport_and_infrastructure.py
+          - name: Validation and models
+            path: tests/test_validation_and_models.py
 
     steps:
       - name: Check out repository
@@ -37,23 +82,14 @@ jobs:
             flask_admin_backend/requirements.txt
             tests/requirements.txt
 
-      - name: Install discussion frontend dependencies
-        run: python -m pip install -r flask_discussion_frontend/requirements.txt
+      - name: Install application and test dependencies
+        run: |
+          python -m pip install \
+            -r flask_discussion_frontend/requirements.txt \
+            -r flask_discussion_backend/requirements.txt \
+            -r flask_admin_frontend/requirements.txt \
+            -r flask_admin_backend/requirements.txt \
+            -r tests/requirements.txt
 
-      - name: Install discussion backend dependencies
-        run: python -m pip install -r flask_discussion_backend/requirements.txt
-
-      - name: Install admin frontend dependencies
-        run: python -m pip install -r flask_admin_frontend/requirements.txt
-
-      - name: Install admin backend dependencies
-        run: python -m pip install -r flask_admin_backend/requirements.txt
-
-      - name: Install test dependencies
-        run: python -m pip install -r tests/requirements.txt
-
-      - name: Check Python syntax
-        run: python -m compileall flask_discussion_frontend flask_discussion_backend flask_admin_frontend flask_admin_backend tests
-
-      - name: Run Flask tests
-        run: python -m pytest tests -v
+      - name: Run ${{ matrix.name }} tests
+        run: python -m pytest "${{ matrix.path }}" -v
