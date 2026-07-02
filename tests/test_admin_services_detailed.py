@@ -119,7 +119,7 @@ def test_create_user_normalizes_fields_hashes_password_and_sets_active_status():
         result = UserService(repository).create_user(
             "  Alice   Tan ",
             " ALICE@Example.COM ",
-            "password123",
+            "Password123!",
             1,
             " Cyber   Security ",
             " 2026 ",
@@ -133,7 +133,7 @@ def test_create_user_normalizes_fields_hashes_password_and_sets_active_status():
         assert created.account_status == "active"
         assert created.enrolled_program == "Cyber Security"
         assert created.cohort == "2026"
-        assert verify_password(created.user_password_hash, "password123") is True
+        assert verify_password(created.user_password_hash, "Password123!") is True
 
 
 @pytest.mark.parametrize(
@@ -153,7 +153,7 @@ def test_create_user_rejects_invalid_fields(changes, message):
         values = {
             "name": "Alice",
             "email": "alice@example.com",
-            "password": "password123",
+            "password": "Password123!",
             "is_moderator": False,
             "enrolled_program": "Security",
             "cohort": "2026",
@@ -174,7 +174,7 @@ def test_create_user_rejects_normalized_duplicate_email():
         repository.email_exists.return_value = True
         with pytest.raises(ValueError, match="already exists"):
             UserService(repository).create_user(
-                "Alice", " ALICE@EXAMPLE.COM ", "password123", False, "Security", "2026"
+                "Alice", " ALICE@EXAMPLE.COM ", "Password123!", False, "Security", "2026"
             )
         repository.email_exists.assert_called_once_with("alice@example.com")
 
@@ -451,13 +451,13 @@ def test_admin_password_change_checks_current_password_confirmation_and_hashes_n
         service = AccountService(repository)
 
         with pytest.raises(ValueError, match="Current password is incorrect"):
-            service.change_admin_password(1, "wrong", "new-password", "new-password")
+            service.change_admin_password(1, "wrong", "NewPassword1!", "NewPassword1!")
         with pytest.raises(ValueError, match="do not match"):
-            service.change_admin_password(1, "old-password", "new-password", "different")
+            service.change_admin_password(1, "old-password", "NewPassword1!", "different")
 
-        result = service.change_admin_password(1, "old-password", "new-password", "new-password")
+        result = service.change_admin_password(1, "old-password", "NewPassword1!", "NewPassword1!")
         assert result is admin
-        assert verify_password(admin.admin_password, "new-password") is True
+        assert verify_password(admin.admin_password, "NewPassword1!") is True
         repository.update_password.assert_called_once_with(admin)
 
 

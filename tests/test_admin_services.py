@@ -148,7 +148,7 @@ class AdminServiceTests(unittest.TestCase):
             user_id = service.create_user(
                 name="Ben",
                 email="ben@example.com",
-                password="password123",
+                password="Password123!",
                 is_moderator=True,
                 enrolled_program="Cyber Security",
                 cohort="2026",
@@ -160,7 +160,7 @@ class AdminServiceTests(unittest.TestCase):
             self.assertTrue(repository.inserted_user.is_moderator)
             self.assertEqual(repository.inserted_user.enrolled_program, "Cyber Security")
             self.assertEqual(repository.inserted_user.cohort, "2026")
-            self.assertNotEqual(repository.inserted_user.user_password_hash, "password123")
+            self.assertNotEqual(repository.inserted_user.user_password_hash, "Password123!")
 
     def test_update_user_details_updates_existing_user_model(self):
         with project_imports("flask_admin_backend"):

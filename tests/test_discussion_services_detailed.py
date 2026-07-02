@@ -493,11 +493,11 @@ def test_account_profile_and_password_updates_validate_and_persist():
         assert updated.user_name == "New Name"
         assert updated.user_email == "new@example.com"
         with pytest.raises(ValueError, match="Current password is incorrect"):
-            service.change_user_password(7, "wrong", "new-password", "new-password")
+            service.change_user_password(7, "wrong", "NewPassword1!", "NewPassword1!")
         repository.find_account_by_id.side_effect = [account, account]
-        result = service.change_user_password(7, "old-password", "new-password", "new-password")
+        result = service.change_user_password(7, "old-password", "NewPassword1!", "NewPassword1!")
         password_user = repository.update_password.call_args.args[0]
-        assert verify_password(password_user.user_password, "new-password") is True
+        assert verify_password(password_user.user_password, "NewPassword1!") is True
         assert result is account
 
 
@@ -565,7 +565,7 @@ def test_discussion_authentication_rejects_incorrect_password():
 def test_password_reset_rejects_invalid_inputs_and_consumes_valid_token():
     with project_imports("flask_discussion_backend"):
         from app.auth.services import AuthService
-        from app.security import verify_password
+        from app.security import hash_password, verify_password
 
         repository = Mock()
         service = AuthService(repository)
@@ -573,20 +573,61 @@ def test_password_reset_rejects_invalid_inputs_and_consumes_valid_token():
             (("", "password", "password"), "Invalid reset link"),
             (("token", "", ""), "complete all password fields"),
             (("token", "x" * 65, "x" * 65), "64 characters or fewer"),
-            (("token", "password", "different"), "do not match"),
+            (("token", "Password1!", "different"), "do not match"),
         ]
         for arguments, message in cases:
             with pytest.raises(ValueError, match=message):
                 service.reset_password(*arguments)
         repository.find_valid_password_reset_token.return_value = None
         with pytest.raises(ValueError, match="invalid or expired"):
-            service.reset_password("token", "new-password", "new-password")
+            service.reset_password("token", "NewPassword1!", "NewPassword1!")
         repository.find_valid_password_reset_token.return_value = {"user_id": 7, "token_id": 9}
-        assert service.reset_password("token", "new-password", "new-password") is None
+        repository.find_account_by_id.return_value = {"user_password": hash_password("OldPassword1!")}
+        assert service.reset_password("token", "NewPassword1!", "NewPassword1!") is None
         updated_user, token_id = repository.update_password_and_use_reset_token.call_args.args
         assert updated_user.user_id == 7
-        assert verify_password(updated_user.user_password, "new-password") is True
+        assert verify_password(updated_user.user_password, "NewPassword1!") is True
         assert token_id == 9
+
+
+def test_password_reset_rejects_current_password_without_consuming_token():
+    with project_imports("flask_discussion_backend"):
+        from app.auth.services import AuthService
+        from app.security import hash_password
+
+        repository = Mock()
+        repository.find_valid_password_reset_token.return_value = {"user_id": 7, "token_id": 9}
+        repository.find_account_by_id.return_value = {
+            "user_id": 7,
+            "user_password": hash_password("CurrentPassword1!"),
+        }
+
+        with pytest.raises(ValueError, match="cannot be the same as your current password"):
+            AuthService(repository).reset_password(
+                "token",
+                "CurrentPassword1!",
+                "CurrentPassword1!",
+            )
+
+        repository.update_password_and_use_reset_token.assert_not_called()
+
+
+def test_password_reset_status_returns_remaining_time_and_rejects_used_or_expired_token():
+    with project_imports("flask_discussion_backend"):
+        from app.auth.services import AuthService
+
+        repository = Mock()
+        service = AuthService(repository)
+        repository.find_valid_password_reset_token.return_value = {
+            "user_id": 7,
+            "token_id": 9,
+            "seconds_remaining": 3592,
+        }
+        assert service.get_password_reset_status("token") == {"seconds_remaining": 3592}
+
+        repository.find_valid_password_reset_token.return_value = None
+        with pytest.raises(ValueError, match="invalid or expired"):
+            service.get_password_reset_status("token")
 
 
 def test_password_reset_rejects_password_shorter_than_normal_policy():

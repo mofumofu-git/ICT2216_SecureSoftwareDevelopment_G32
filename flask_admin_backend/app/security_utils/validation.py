@@ -3,6 +3,9 @@ import re
 
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _SPACES = re.compile(r"[ \t\r\n]+")
+_PASSWORD_COMPLEXITY = re.compile(
+    r"(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s])[^\x00-\x1f\x7f]+"
+)
 
 
 def normalize_text(value, field_name, max_length, *, multiline=False, required=True):
@@ -35,3 +38,8 @@ def validate_password(password, *, min_length=8, max_length=64):
         raise ValueError(f"Password must be {max_length} characters or fewer.")
     if _CONTROL_CHARS.search(password):
         raise ValueError("Password contains unsupported characters.")
+    if _PASSWORD_COMPLEXITY.fullmatch(password) is None:
+        raise ValueError(
+            "Password must include at least one uppercase letter, one lowercase letter, "
+            "one number, and one special character."
+        )

@@ -15,6 +15,39 @@
         if (toggle) toggle.setAttribute("aria-expanded", "false");
     }
 
+    function initializePasswordRequirements() {
+        const checks = {
+            length: (value) => value.length >= 8 && value.length <= 64,
+            lowercase: (value) => /[a-z]/.test(value),
+            uppercase: (value) => /[A-Z]/.test(value),
+            number: (value) => /\d/.test(value),
+            special: (value) => /[^A-Za-z0-9\s]/.test(value),
+        };
+
+        document.querySelectorAll("[data-password-input]").forEach((input) => {
+            const requirementsId = input.getAttribute("aria-describedby");
+            const requirements = requirementsId ? document.getElementById(requirementsId) : null;
+            if (!requirements) {
+                return;
+            }
+
+            function updateRequirements() {
+                Object.entries(checks).forEach(([rule, check]) => {
+                    const item = requirements.querySelector(`[data-password-rule="${rule}"]`);
+                    if (!item) {
+                        return;
+                    }
+                    const isMet = check(input.value);
+                    item.classList.toggle("is-met", isMet);
+                    item.setAttribute("aria-label", `${isMet ? "Met" : "Not met"}: ${item.textContent}`);
+                });
+            }
+
+            input.addEventListener("input", updateRequirements);
+            updateRequirements();
+        });
+    }
+
     document.addEventListener("click", (event) => {
         const openButton = event.target.closest("[data-modal-open]");
         if (openButton) {
@@ -61,4 +94,6 @@
             closeNavigation();
         }
     });
+
+    initializePasswordRequirements();
 }());

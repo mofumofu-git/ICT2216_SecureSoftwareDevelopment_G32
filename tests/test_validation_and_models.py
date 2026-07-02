@@ -67,13 +67,17 @@ def test_validate_password_accepts_boundaries_and_rejects_invalid_values(project
     with project_imports(project):
         from app.security_utils.validation import validate_password
 
-        assert validate_password("a" * 8) is None
-        assert validate_password("a" * 64) is None
+        assert validate_password("Aa1!aaaa") is None
+        assert validate_password("Aa1!" + ("a" * 60)) is None
         cases = [
             ("", "Password is required"),
             ("a" * 7, "at least 8"),
             ("a" * 65, "64 characters or fewer"),
             ("password\x7f", "unsupported characters"),
+            ("alllowercase1!", "uppercase letter"),
+            ("ALLUPPERCASE1!", "lowercase letter"),
+            ("NoNumber!", "one number"),
+            ("NoSpecial1", "special character"),
         ]
         for password, message in cases:
             with pytest.raises(ValueError, match=message):

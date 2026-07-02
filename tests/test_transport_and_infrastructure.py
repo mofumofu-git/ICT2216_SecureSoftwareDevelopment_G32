@@ -9,11 +9,31 @@ from unittest.mock import Mock, patch
 import pytest
 from flask import Flask
 
-from support import project_imports
+from support import ROOT, project_imports
 
 
 FRONTEND_PROJECTS = ("flask_admin_frontend", "flask_discussion_frontend")
 BACKEND_PROJECTS = ("flask_admin_backend", "flask_discussion_backend")
+
+
+@pytest.mark.parametrize(
+    ("project", "templates"),
+    [
+        ("flask_admin_frontend", ("users.html", "account.html")),
+        ("flask_discussion_frontend", ("account.html", "reset_password.html")),
+    ],
+)
+def test_password_forms_expose_live_complexity_requirements(project, templates):
+    for template in templates:
+        source = (ROOT / project / "app" / "templates" / template).read_text(encoding="utf-8")
+        assert "data-password-input" in source
+        assert 'aria-describedby="password-requirements"' in source
+        for rule in ("length", "lowercase", "uppercase", "number", "special"):
+            assert f'data-password-rule="{rule}"' in source
+
+    script = (ROOT / project / "app" / "static" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "initializePasswordRequirements" in script
+    assert 'item.classList.toggle("is-met", isMet)' in script
 
 
 @pytest.mark.parametrize("project", FRONTEND_PROJECTS)
