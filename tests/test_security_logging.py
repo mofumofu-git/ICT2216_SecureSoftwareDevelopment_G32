@@ -59,6 +59,62 @@ def extract_csrf_token(response):
 
 
 class SecurityLoggingTests(unittest.TestCase):
+    def test_activity_logger_records_safe_admin_action_without_form_content(self):
+        with project_imports("flask_admin_frontend"):
+            from flask import Blueprint, Flask, request, session
+
+            from app.activity_logging import configure_activity_logging, set_activity_result
+
+            flask_app = Flask(__name__)
+            flask_app.config["SECRET_KEY"] = "test-secret"
+            main_bp = Blueprint("main", __name__)
+
+            @main_bp.post("/users")
+            def users():
+                session["admin_id"] = 7
+                session["role"] = "administrator"
+                if request.form.get("action") == "update_details":
+                    set_activity_result("success", changed_fields=["user_name", "cohort"])
+                return "", 302
+
+            configure_activity_logging(flask_app, "admin_frontend", actor_session_key="admin_id")
+            flask_app.register_blueprint(main_bp)
+            capture = CaptureHandler()
+            install_capture_handler(flask_app.extensions["activity_logging"]["logger"], capture)
+
+            response = flask_app.test_client().post(
+                "/users",
+                data={
+                    "action": "update_details",
+                    "user_id": "42",
+                    "user_name": "Private Name",
+                    "user_email": "private@example.com",
+                    "password": "never-log-this",
+                },
+            )
+
+            self.assertEqual(response.status_code, 302)
+            event = capture.events[-1]
+            self.assertEqual(event["event"], "update_user_details")
+            self.assertEqual(event["actor_id"], 7)
+            self.assertEqual(event["target_user_id"], "42")
+            self.assertEqual(event["http_method"], "POST")
+            self.assertEqual(event["changed_field"], "user_name, cohort")
+            serialized = json.dumps(event)
+            self.assertNotIn("Private Name", serialized)
+            self.assertNotIn("private@example.com", serialized)
+            self.assertNotIn("never-log-this", serialized)
+
+            flask_app.test_client().post(
+                "/users",
+                data={"action": "set_role", "user_id": "43", "is_moderator": "1"},
+            )
+            role_event = capture.events[-1]
+            self.assertEqual(role_event["event"], "change_user_role")
+            self.assertEqual(role_event["target_user_id"], "43")
+            self.assertEqual(role_event["assigned_role"], "moderator")
+            self.assertNotIn("is_moderator", role_event)
+
     def test_security_logger_persists_json_lines_when_path_is_configured(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             log_path = Path(temp_dir) / "security.jsonl"

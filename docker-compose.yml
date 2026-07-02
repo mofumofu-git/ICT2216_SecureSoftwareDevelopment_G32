@@ -22,6 +22,7 @@ services:
       BACKEND_URL: "http://10.10.1.20:8000"
       INTERNAL_TOKEN: "dev-internal-token-change-me"
       SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
+      ACTIVITY_LOG_PATH: "/var/log/security/activity.jsonl"
     volumes:
       - ./flask_discussion_frontend:/app
       - discussion_frontend_security_logs:/var/log/security
@@ -88,6 +89,7 @@ services:
       BACKEND_URL: "http://10.10.2.20:8000"
       INTERNAL_TOKEN: "dev-internal-token-change-me"
       SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
+      ACTIVITY_LOG_PATH: "/var/log/security/activity.jsonl"
       SECURITY_LOG_SOURCE_ROOT: "/var/log/security-sources"
     volumes:
       - ./flask_admin_frontend:/app

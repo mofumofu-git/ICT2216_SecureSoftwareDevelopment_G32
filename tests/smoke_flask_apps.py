@@ -308,6 +308,7 @@ class FlaskAppSmokeTests(unittest.TestCase):
                 "/account",
                 "/security-logs",
                 "/security-logs/stream",
+                "/activity-logs/stream",
             },
         )
         assert_login_page_renders(flask_app)
