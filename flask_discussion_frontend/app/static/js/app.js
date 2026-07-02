@@ -20,6 +20,49 @@
         }
     }
 
+    function startPasswordResetCountdown() {
+        const countdown = document.querySelector("[data-reset-countdown]");
+        if (!countdown) {
+            return;
+        }
+
+        let secondsRemaining = Number.parseInt(countdown.dataset.secondsRemaining, 10);
+        if (!Number.isFinite(secondsRemaining)) {
+            return;
+        }
+
+        const form = countdown.closest(".login-card")?.querySelector("form");
+        const expiredMessage = document.querySelector("[data-reset-expired-message]");
+
+        function render() {
+            const safeSeconds = Math.max(0, secondsRemaining);
+            const minutes = Math.floor(safeSeconds / 60);
+            const seconds = safeSeconds % 60;
+            countdown.textContent = `${minutes}:${String(seconds).padStart(2, "0")}`;
+
+            if (safeSeconds === 0) {
+                if (form) {
+                    form.hidden = true;
+                }
+                if (expiredMessage) {
+                    expiredMessage.hidden = false;
+                }
+                return false;
+            }
+            return true;
+        }
+
+        if (!render()) {
+            return;
+        }
+        const timer = window.setInterval(() => {
+            secondsRemaining -= 1;
+            if (!render()) {
+                window.clearInterval(timer);
+            }
+        }, 1000);
+    }
+
     document.addEventListener("click", (event) => {
         const openButton = event.target.closest("[data-modal-open]");
         if (openButton) {
@@ -68,4 +111,6 @@
             closeNavigation();
         }
     });
+
+    startPasswordResetCountdown();
 }());

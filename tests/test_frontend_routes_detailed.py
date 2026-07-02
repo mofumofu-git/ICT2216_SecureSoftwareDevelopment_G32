@@ -480,3 +480,35 @@ def test_discussion_password_reset_routes_rate_limit_record_and_clear_attempts()
             response, status = route.forgot_password()
         assert status == 429
         assert response[1]["error"].startswith("Too many password reset requests")
+
+
+def test_discussion_password_reset_link_is_validated_before_form_is_rendered():
+    with project_imports("flask_discussion_frontend"):
+        import app
+
+        route = importlib.import_module("app.auth.routes")
+        flask_app = app.create_app()
+        with flask_app.test_request_context("/reset-password/token"), patch.object(
+            route, "current_user", return_value=None
+        ), patch.object(
+            route.auth_service,
+            "get_password_reset_status",
+            return_value={"seconds_remaining": 3550},
+        ), patch.object(route, "render_template", side_effect=rendered):
+            template, context = route.reset_password("token")
+
+        assert template == "reset_password.html"
+        assert context["link_valid"] is True
+        assert context["seconds_remaining"] == 3550
+
+        with flask_app.test_request_context("/reset-password/expired"), patch.object(
+            route, "current_user", return_value=None
+        ), patch.object(
+            route.auth_service,
+            "get_password_reset_status",
+            side_effect=ValueError("This reset link is invalid or expired."),
+        ), patch.object(route, "render_template", side_effect=rendered):
+            _, context = route.reset_password("expired")
+
+        assert context["link_valid"] is False
+        assert context["error"] == "This reset link is invalid or expired."

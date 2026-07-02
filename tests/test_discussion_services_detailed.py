@@ -589,6 +589,24 @@ def test_password_reset_rejects_invalid_inputs_and_consumes_valid_token():
         assert token_id == 9
 
 
+def test_password_reset_status_returns_remaining_time_and_rejects_used_or_expired_token():
+    with project_imports("flask_discussion_backend"):
+        from app.auth.services import AuthService
+
+        repository = Mock()
+        service = AuthService(repository)
+        repository.find_valid_password_reset_token.return_value = {
+            "user_id": 7,
+            "token_id": 9,
+            "seconds_remaining": 3592,
+        }
+        assert service.get_password_reset_status("token") == {"seconds_remaining": 3592}
+
+        repository.find_valid_password_reset_token.return_value = None
+        with pytest.raises(ValueError, match="invalid or expired"):
+            service.get_password_reset_status("token")
+
+
 def test_password_reset_rejects_password_shorter_than_normal_policy():
     with project_imports("flask_discussion_backend"):
         from app.auth.services import AuthService

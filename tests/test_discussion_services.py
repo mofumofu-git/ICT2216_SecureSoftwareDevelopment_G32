@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 import unittest
 from contextlib import contextmanager
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -195,6 +196,9 @@ class DiscussionServiceTests(unittest.TestCase):
             self.assertNotIsInstance(result, str)
             self.assertEqual(repository.created_token[0], 7)
             self.assertEqual(len(repository.created_token[1]), 64)
+            expiry_delta = repository.created_token[2] - datetime.now()
+            self.assertGreater(expiry_delta, timedelta(minutes=59, seconds=55))
+            self.assertLessEqual(expiry_delta, timedelta(hours=1))
 
             smtp = FakeSMTP.instances[0]
             self.assertEqual(smtp.host, "smtp.example.com")
@@ -204,7 +208,11 @@ class DiscussionServiceTests(unittest.TestCase):
             self.assertEqual(smtp.login_args, ("mailer@example.com", "secret"))
             self.assertEqual(smtp.message["From"], "CourseDiscuss Admin <no-reply@example.com>")
             self.assertEqual(smtp.message["To"], "student@example.com")
-            self.assertIn("https://frontend.example/reset-password/", smtp.message.get_content())
+            email_body = smtp.message.get_content()
+            self.assertIn("https://frontend.example/reset-password/", email_body)
+            self.assertIn("expires 1 hour after this email was sent", email_body)
+            self.assertIn("does not restart the timer", email_body)
+            self.assertIn("cannot be used again", email_body)
 
     def test_password_reset_requires_smtp_host_before_creating_token(self):
         with project_imports("flask_discussion_backend"):
