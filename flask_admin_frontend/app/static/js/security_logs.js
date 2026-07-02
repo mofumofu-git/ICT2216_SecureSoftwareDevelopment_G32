@@ -13,8 +13,11 @@
     const resetFilters = document.getElementById("reset-filters");
     const clearButton = document.getElementById("clear-logs");
     const maxVisibleEvents = 500;
+    const maxRememberedEvents = 5000;
     const fixedKeys = new Set(["timestamp", "service", "outcome", "event"]);
     const detailKeys = [];
+    const seenEventKeys = new Set();
+    const seenEventQueue = [];
     let eventSequence = 0;
 
     if (!viewer || !tableHeader || !tableBody || !outcomeFilter || !search || !timeSort || !resetFilters || !window.EventSource) {
@@ -25,6 +28,24 @@
     const formatValue = (value) => value !== null && typeof value === "object"
         ? JSON.stringify(value)
         : String(value ?? "null");
+
+    const singaporeTimeFormatter = new Intl.DateTimeFormat("en-SG", {
+        timeZone: "Asia/Singapore",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+    });
+
+    const formatSingaporeTime = (timestamp) => {
+        const date = new Date(timestamp);
+        return Number.isNaN(date.getTime())
+            ? "No timestamp"
+            : `${singaporeTimeFormatter.format(date)} SGT`;
+    };
 
     const appendCell = (row, content, className = "") => {
         const cell = document.createElement("td");
@@ -54,6 +75,20 @@
         });
     };
 
+    const isDuplicateEvent = (event) => {
+        // Reconnecting SSE streams replay recent history. The complete event is
+        // used as the key so separate events with different timestamps remain.
+        const eventKey = JSON.stringify(event);
+        if (seenEventKeys.has(eventKey)) return true;
+
+        seenEventKeys.add(eventKey);
+        seenEventQueue.push(eventKey);
+        if (seenEventQueue.length > maxRememberedEvents) {
+            seenEventKeys.delete(seenEventQueue.shift());
+        }
+        return false;
+    };
+
     const sortRows = () => {
         const direction = timeSort.value === "oldest" ? 1 : -1;
         const rows = Array.from(tableBody.querySelectorAll(".log-entry"));
@@ -70,6 +105,8 @@
     };
 
     const renderEvent = (event) => {
+        if (isDuplicateEvent(event)) return;
+
         empty.hidden = true;
         registerDetailColumns(event);
 
@@ -81,7 +118,8 @@
         row.dataset.sequence = String(++eventSequence);
 
         const timestamp = document.createElement("time");
-        timestamp.textContent = String(event.timestamp || "No timestamp");
+        timestamp.dateTime = String(event.timestamp || "");
+        timestamp.textContent = formatSingaporeTime(event.timestamp);
         const service = document.createElement("span");
         service.className = "log-service";
         service.textContent = row.dataset.service;
