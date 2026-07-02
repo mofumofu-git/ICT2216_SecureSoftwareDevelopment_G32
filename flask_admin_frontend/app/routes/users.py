@@ -1,6 +1,7 @@
 from flask import current_app, render_template, request
 
 from . import main_bp
+from ..activity_logging import set_activity_result
 from ..auth import login_required
 from ..security_logging import log_security_event
 from ..services.users import user_service
@@ -57,11 +58,23 @@ def users():
             enrolled_program = request.form.get("enrolled_program", "").strip()
             cohort = request.form.get("cohort", "").strip()
             try:
-                user_service.update_user_details(user_id, name, email, enrolled_program, cohort)
+                update_result = user_service.update_user_details(
+                    user_id,
+                    name,
+                    email,
+                    enrolled_program,
+                    cohort,
+                )
+                set_activity_result(
+                    "success",
+                    changed_fields=update_result.get("changed_fields", []),
+                )
                 success = "User details updated."
             except ValueError as exc:
+                set_activity_result("failure")
                 error = str(exc)
             except Exception:
+                set_activity_result("failure")
                 current_app.logger.exception("Admin user detail update failed")
                 error = "Could not update user details. Please try again."
 

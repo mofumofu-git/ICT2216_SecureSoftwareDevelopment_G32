@@ -1071,6 +1071,52 @@ input[type="checkbox"] {
     color: var(--color-success);
 }
 
+.log-tabs {
+    border-bottom: 1px solid var(--color-border);
+    display: flex;
+    gap: 0.25rem;
+}
+
+.log-tab {
+    background: transparent;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    margin-bottom: -1px;
+    padding: 0.65rem 0.9rem;
+}
+
+.log-tab:hover {
+    color: var(--color-primary-dark);
+}
+
+.log-tab[aria-selected="true"] {
+    border-bottom-color: var(--color-primary);
+    color: var(--color-primary-dark);
+}
+
+.log-tab:focus-visible {
+    border-radius: 6px 6px 0 0;
+    outline: 3px solid rgb(47 93 98 / 0.18);
+    outline-offset: -2px;
+}
+
+.log-tab-count {
+    background: #fee4e2;
+    border-radius: 999px;
+    color: var(--color-danger);
+    display: inline-block;
+    font-size: 0.72rem;
+    margin-left: 0.25rem;
+    min-width: 1.35rem;
+    padding: 0.08rem 0.35rem;
+    text-align: center;
+}
+
 .log-toolbar {
     background: var(--color-surface);
     border: 1px solid var(--color-border);

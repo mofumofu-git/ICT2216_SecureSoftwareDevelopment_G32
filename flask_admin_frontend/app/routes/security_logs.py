@@ -35,6 +35,19 @@ def security_log_paths():
     }
 
 
+def activity_log_paths():
+    configured = current_app.config.get("ACTIVITY_LOG_SOURCES")
+    if configured:
+        return {service: Path(path) for service, path in configured.items()}
+
+    source_root = Path(os.environ.get("SECURITY_LOG_SOURCE_ROOT", "/var/log/security-sources"))
+    own_log = Path(os.environ.get("ACTIVITY_LOG_PATH", "/var/log/security/activity.jsonl"))
+    return {
+        "admin_frontend": own_log,
+        "discussion_frontend": source_root / "discussion_frontend" / "activity.jsonl",
+    }
+
+
 def _event_from_line(service, line):
     if isinstance(line, bytes):
         if len(line) > MAX_EVENT_BYTES:
@@ -76,6 +89,7 @@ def stream_security_logs(
     poll_seconds=0.5,
     heartbeat_seconds=15,
     max_connection_seconds=60,
+    sse_event="security_log",
 ):
     handles = {}
     history = []
@@ -96,9 +110,9 @@ def stream_security_logs(
                     history.append(event)
 
         history.sort(key=lambda item: str(item.get("timestamp", "")))
-        yield _sse("ready", {"services": list(SERVICES)})
+        yield _sse("ready", {"services": list(paths)})
         for event in history[-history_lines:]:
-            yield _sse("security_log", event)
+            yield _sse(sse_event, event)
 
         last_heartbeat = time.monotonic()
         # Short-lived streams force EventSource to reconnect and pass the full
@@ -123,7 +137,7 @@ def stream_security_logs(
                             for line in handle:
                                 event = _event_from_line(service, line)
                                 if event is not None:
-                                    yield _sse("security_log", event)
+                                    yield _sse(sse_event, event)
                             handle.close()
                             handle = _open_log(path)
                             handles[service] = handle
@@ -138,7 +152,7 @@ def stream_security_logs(
                     for line in handle:
                         event = _event_from_line(service, line)
                         if event is not None:
-                            yield _sse("security_log", event)
+                            yield _sse(sse_event, event)
 
             now = time.monotonic()
             if now - last_heartbeat >= heartbeat_seconds:
@@ -163,6 +177,23 @@ def security_logs():
 def security_logs_stream():
     response = Response(
         stream_with_context(stream_security_logs(security_log_paths())),
+        mimetype="text/event-stream",
+    )
+    response.headers["Cache-Control"] = "no-cache, no-store"
+    response.headers["X-Accel-Buffering"] = "no"
+    return response
+
+
+@main_bp.route("/activity-logs/stream")
+@administrator_required
+def activity_logs_stream():
+    response = Response(
+        stream_with_context(
+            stream_security_logs(
+                activity_log_paths(),
+                sse_event="activity_log",
+            )
+        ),
         mimetype="text/event-stream",
     )
     response.headers["Cache-Control"] = "no-cache, no-store"

@@ -7,10 +7,22 @@
     <div class="container log-page">
         <div class="log-heading">
             <div>
-                <h1>Security Logs</h1>
-                <p class="subtitle">Live security events from all application services.</p>
+                <h1 id="log-page-title">Logs</h1>
+                <p class="subtitle" id="log-page-subtitle">Live security events from all application services.</p>
             </div>
             <span class="stream-status" id="stream-status" role="status">Connecting…</span>
+        </div>
+
+        <div class="log-tabs" role="tablist" aria-label="Log type">
+            <button class="log-tab" type="button" role="tab" aria-selected="true" aria-controls="log-table" data-log-view="security">
+                Security Logs
+            </button>
+            <button class="log-tab" type="button" role="tab" aria-selected="false" aria-controls="log-table" data-log-view="suspicious">
+                Suspicious <span class="log-tab-count" id="suspicious-count">0</span>
+            </button>
+            <button class="log-tab" type="button" role="tab" aria-selected="false" aria-controls="log-table" data-log-view="activity">
+                Activity Log
+            </button>
         </div>
 
         <div class="log-toolbar" aria-label="Log filters">
@@ -51,7 +63,7 @@
                         </th>
                         <th scope="col">Service</th>
                         <th scope="col">Outcome</th>
-                        <th scope="col">Event Name</th>
+                        <th scope="col" id="event-name-header">Event Name</th>
                     </tr>
                 </thead>
                 <tbody id="log-table-body"></tbody>

@@ -1,5 +1,6 @@
 from flask import Flask
 
+from .activity_logging import configure_activity_logging
 from .auth import auth_bp, current_admin
 from .routes import main_bp
 from .security_controls import register_security_controls
@@ -11,6 +12,11 @@ def create_app():
     app.config.from_object("app.config.Config")
 
     configure_security_logging(
+        app,
+        "admin_frontend",
+        actor_session_key="admin_id",
+    )
+    configure_activity_logging(
         app,
         "admin_frontend",
         actor_session_key="admin_id",

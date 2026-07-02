@@ -169,7 +169,7 @@ class AdminServiceTests(unittest.TestCase):
             repository = FakeUserRepository()
             service = UserService(repository)
 
-            service.update_user_details(
+            result = service.update_user_details(
                 user_id=1,
                 name="Updated User",
                 email="updated@example.com",
@@ -182,6 +182,10 @@ class AdminServiceTests(unittest.TestCase):
             self.assertEqual(repository.updated_user.user_email, "updated@example.com")
             self.assertEqual(repository.updated_user.enrolled_program, "Software Engineering")
             self.assertEqual(repository.updated_user.cohort, "2025")
+            self.assertEqual(
+                result["changed_fields"],
+                ["user_name", "user_email", "enrolled_program", "cohort"],
+            )
 
     def test_module_access_assignments_only_allow_active_users(self):
         with project_imports("flask_admin_backend"):
