@@ -23,7 +23,7 @@ def rendered(template_name, **context):
             {
                 "user_name": " Alice ",
                 "user_email": " Alice@Example.com ",
-                "password": "password123",
+                "password": "Password123!",
                 "enrolled_program": " Security ",
                 "cohort": " 2026 ",
             },
@@ -185,7 +185,7 @@ def test_admin_account_route_updates_profile_session_and_logs_password_failures(
         with flask_app.test_request_context(
             "/account",
             method="POST",
-            data={"action": "password", "current_password": "bad", "new_password": "new-password", "confirm_password": "new-password"},
+            data={"action": "password", "current_password": "bad", "new_password": "NewPassword1!", "confirm_password": "NewPassword1!"},
         ), patch.object(route, "current_admin", return_value={"id": 3}), patch.object(
             route, "account_service", service
         ), patch.object(route.dashboard_service, "get_dashboard_stats", return_value="stats"), patch.object(
@@ -460,14 +460,14 @@ def test_discussion_password_reset_routes_rate_limit_record_and_clear_attempts()
         limiter = Mock()
         limiter.is_limited.return_value = False
         with flask_app.test_request_context(
-            "/reset-password/token", method="POST", data={"password": "new-password", "confirm_password": "new-password"}
+            "/reset-password/token", method="POST", data={"password": "NewPassword1!", "confirm_password": "NewPassword1!"}
         ), patch.object(route, "current_user", return_value=None), patch.object(route, "rate_limiter", limiter), patch.object(
             route.auth_service, "reset_password"
         ) as reset, patch.object(route, "render_template", side_effect=rendered), patch.object(route, "log_security_event"):
             template, context = route.reset_password("token")
         assert template == "reset_password.html"
         assert context["success"] == "Password reset. You can now log in."
-        reset.assert_called_once_with("token", "new-password", "new-password")
+        reset.assert_called_once_with("token", "NewPassword1!", "NewPassword1!")
         limiter.clear.assert_called_once()
 
         limiter.reset_mock()
