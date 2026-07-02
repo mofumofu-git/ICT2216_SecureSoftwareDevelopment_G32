@@ -17,17 +17,32 @@ actions to `/var/log/security/activity.jsonl`. These audit records contain
 actor IDs, action names, safe target identifiers, HTTP outcomes, and timestamps;
 form content and credentials are never recorded.
 
+Every new security and activity record has a sequential integer `log_id`. The
+sequence is shared by a service's security and activity files and persists
+across application restarts. Use `(service, log_id)` to identify a record in the
+combined viewer. Security and activity records use `event_name` and, where
+applicable, `action`. Both names follow the lowercase `snake_case` convention.
+Activity event names categorise records as `admin_action`, `user_action`, or
+`moderator_action`; actions remain role-neutral (for example,
+`dismiss_report`).
+
 Administrators can view the combined real-time feed at:
 
 ```
 http://localhost:5001/security-logs
 ```
 
-The Security Logs and Activity Log tabs and their server-sent-events endpoints
+The Security Logs, Activity Logs, and filtered Moderation Logs tabs and their
+server-sent-events endpoints
 require a valid administrator session. The admin frontend mounts the other
 services' log volumes read-only.
 `docker compose down` preserves these volumes; `docker compose down -v` deletes
 them.
+
+For development, `SEED_MODERATION_LOGS=true` seeds two idempotent
+`moderator_action` records that correspond to the reviewed reports in
+`sql_database/seed_data.sql`. Their free-text report reasons remain in the
+database and are not copied into the audit log.
 
 # Password reset email:
 The discussion backend sends password reset links with Python's built-in

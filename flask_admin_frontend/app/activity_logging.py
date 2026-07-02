@@ -6,7 +6,12 @@ from pathlib import Path
 
 from flask import g, request, session
 
-from .security_logging import SecurityJsonFormatter, sanitize_log_value
+from .security_logging import (
+    SecurityJsonFormatter,
+    next_log_id,
+    normalize_log_name,
+    sanitize_log_value,
+)
 
 
 _USER_ACTIONS = {
@@ -32,8 +37,8 @@ def _resolve_action(endpoint):
         return _MODULE_ACTIONS.get(request.form.get("action", ""))
     if endpoint == "main.account":
         return {
-            "profile": "update_admin_profile",
-            "password": "change_admin_password",
+            "profile": "update_profile",
+            "password": "change_password",
         }.get(request.form.get("action", ""))
     return None
 
@@ -84,9 +89,11 @@ def configure_activity_logging(app, service_name, *, actor_session_key):
             return response
 
         payload = {
+            "log_id": next_log_id(),
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
             "service": service_name,
-            "event": action,
+            "event_name": "admin_action",
+            "action": normalize_log_name(action),
             "outcome": getattr(
                 g,
                 "activity_outcome",
@@ -126,7 +133,7 @@ def _add_activity_details(payload, details):
     if account_status:
         payload["account_status"] = sanitize_log_value(account_status, max_length=64)
 
-    if payload["event"] == "change_user_role":
+    if payload["action"] == "change_user_role":
         is_moderator = request.form.get("is_moderator", "0") == "1"
         payload["assigned_role"] = "moderator" if is_moderator else "student"
 

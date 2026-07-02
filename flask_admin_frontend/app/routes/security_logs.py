@@ -63,6 +63,9 @@ def _event_from_line(service, line):
         return None
     if not isinstance(event, dict):
         return None
+    log_id = event.get("log_id")
+    if isinstance(log_id, bool) or not isinstance(log_id, int) or log_id <= 0:
+        return None
     # The source volume, not a user-controlled JSON field, determines the service.
     event["service"] = service
     return event

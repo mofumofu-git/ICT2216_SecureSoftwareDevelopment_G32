@@ -23,6 +23,7 @@ services:
       INTERNAL_TOKEN: "dev-internal-token-change-me"
       SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
       ACTIVITY_LOG_PATH: "/var/log/security/activity.jsonl"
+      SEED_MODERATION_LOGS: "true"
     volumes:
       - ./flask_discussion_frontend:/app
       - discussion_frontend_security_logs:/var/log/security

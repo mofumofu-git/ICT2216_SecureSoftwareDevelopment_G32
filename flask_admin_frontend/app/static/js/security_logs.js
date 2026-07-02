@@ -16,11 +16,23 @@
     const resetFilters = document.getElementById("reset-filters");
     const clearButton = document.getElementById("clear-logs");
     const logTabs = document.querySelectorAll("[data-log-view]");
-    const suspiciousCount = document.getElementById("suspicious-count");
+    const securityAlertCount = document.getElementById("security-alert-count");
     const maxVisibleEvents = 500;
     const maxRememberedEvents = 5000;
-    const fixedKeys = new Set(["timestamp", "service", "outcome", "event"]);
-    const suspiciousEventNames = new Set([
+    const sharedFixedKeys = new Set([
+        "log_id", "timestamp", "service", "outcome", "event", "event_name", "action"
+    ]);
+    const canonicalActionNames = new Map([
+        ["moderator_hide_comment", "hide_comment"],
+        ["moderator_delete_comment", "delete_comment"],
+        ["moderator_delete_thread", "delete_thread"],
+        ["moderator_dismiss_report", "dismiss_report"],
+        ["update_admin_profile", "update_profile"],
+        ["update_user_profile", "update_profile"],
+        ["change_admin_password", "change_password"],
+        ["change_user_password", "change_password"],
+    ]);
+    const securityAlertEventNames = new Set([
         "authn_login_failure",
         "authn_login_rate_limited",
         "password_reset_request_rate_limited",
@@ -35,6 +47,20 @@
         security: [],
         activity: [],
     };
+    const headerLabels = new Map([
+        ["changed_field", "Changed Fields"],
+        ["source_ip", "Source IP"],
+        ["http_method", "HTTP Method"],
+        ["http_status", "HTTP Status"],
+    ]);
+    const headerAcronyms = new Map([
+        ["csrf", "CSRF"],
+        ["http", "HTTP"],
+        ["id", "ID"],
+        ["ip", "IP"],
+        ["rpc", "RPC"],
+        ["url", "URL"],
+    ]);
     const seenEventKeys = new Set();
     const seenEventQueue = [];
     let eventSequence = 0;
@@ -42,7 +68,7 @@
     let securityStreamConnected = false;
     let activityStreamConnected = false;
 
-    if (!viewer || !pageTitle || !pageSubtitle || !tableHeader || !eventNameHeader || !tableBody || !outcomeFilter || !search || !timeSort || !resetFilters || !suspiciousCount || !window.EventSource) {
+    if (!viewer || !pageTitle || !pageSubtitle || !tableHeader || !eventNameHeader || !tableBody || !outcomeFilter || !search || !timeSort || !resetFilters || !securityAlertCount || !window.EventSource) {
         if (status) status.textContent = "Live streaming unsupported";
         return;
     }
@@ -50,6 +76,20 @@
     const formatValue = (value) => value !== null && typeof value === "object"
         ? JSON.stringify(value)
         : String(value ?? "null");
+
+    const formatLogId = (value) => Number.isInteger(value) && value > 0
+        ? String(value)
+        : "Legacy record";
+
+    const formatHeader = (key) => {
+        if (headerLabels.has(key)) return headerLabels.get(key);
+        return String(key)
+            .split("_")
+            .filter(Boolean)
+            .map((word) => headerAcronyms.get(word.toLowerCase())
+                || `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()}`)
+            .join(" ");
+    };
 
     const singaporeTimeFormatter = new Intl.DateTimeFormat("en-SG", {
         timeZone: "Asia/Singapore",
@@ -75,9 +115,10 @@
         status.classList.toggle("is-live", allConnected);
     };
 
-    const appendCell = (row, content, className = "") => {
+    const appendCell = (row, content, className = "", columnKey = "") => {
         const cell = document.createElement("td");
         if (className) cell.className = className;
+        if (columnKey) cell.dataset.columnKey = columnKey;
         if (content instanceof Node) {
             cell.appendChild(content);
         } else {
@@ -88,12 +129,16 @@
 
     const renderDetailHeaders = () => {
         tableHeader.querySelectorAll("[data-detail-key]").forEach((header) => header.remove());
-        const schemaType = activeLogView === "activity" ? "activity" : "security";
+        const schemaType = ["activity", "moderation"].includes(activeLogView)
+            ? "activity"
+            : "security";
         detailKeysByType[schemaType].forEach((key) => {
             const header = document.createElement("th");
             header.scope = "col";
             header.dataset.detailKey = key;
-            header.textContent = key;
+            header.dataset.columnKey = key;
+            header.dataset.optionalColumn = "true";
+            header.textContent = formatHeader(key);
             tableHeader.appendChild(header);
         });
     };
@@ -102,21 +147,35 @@
         const detailKeys = detailKeysByType[logType];
         let columnsChanged = false;
         Object.keys(event).forEach((key) => {
-            if (fixedKeys.has(key) || detailKeys.includes(key)) return;
+            if (sharedFixedKeys.has(key) || detailKeys.includes(key)) return;
 
             detailKeys.push(key);
             columnsChanged = true;
 
             tableBody.querySelectorAll(`.log-entry[data-log-type="${logType}"]`).forEach((existingRow) => {
-                appendCell(existingRow, "", "log-detail-value");
+                appendCell(existingRow, "", "log-detail-value", key);
             });
         });
-        const activeSchemaType = activeLogView === "activity" ? "activity" : "security";
+        const activeSchemaType = ["activity", "moderation"].includes(activeLogView)
+            ? "activity"
+            : "security";
         if (columnsChanged && activeSchemaType === logType) renderDetailHeaders();
     };
 
     const normalizeActivityEvent = (rawEvent) => {
         const event = {...rawEvent};
+        if (!Object.hasOwn(event, "action") && Object.hasOwn(event, "event")) {
+            event.action = event.event;
+        }
+        delete event.event;
+        const originalAction = String(event.action || "");
+        event.action = canonicalActionNames.get(originalAction) || originalAction;
+        if (!Object.hasOwn(event, "event_name")) {
+            const isModerationAction = originalAction.startsWith("moderator_");
+            event.event_name = isModerationAction
+                ? "moderator_action"
+                : event.service === "admin_frontend" ? "admin_action" : "user_action";
+        }
         if (Object.hasOwn(event, "feature") && Object.hasOwn(event, "target_feature_id")) {
             const idKey = event.feature === "reply"
                 ? "reply_to_id"
@@ -166,6 +225,18 @@
         return orderedEvent;
     };
 
+    const normalizeSecurityEvent = (rawEvent) => {
+        const event = {...rawEvent};
+        if (!Object.hasOwn(event, "event_name") && Object.hasOwn(event, "event")) {
+            event.event_name = event.event;
+        }
+        delete event.event;
+        if (Object.hasOwn(event, "action")) {
+            event.action = canonicalActionNames.get(String(event.action)) || event.action;
+        }
+        return event;
+    };
+
     const isDuplicateEvent = (event, logType) => {
         // Reconnecting SSE streams replay recent history. The complete event is
         // used as the key so separate events with different timestamps remain.
@@ -180,14 +251,43 @@
         return false;
     };
 
-    const isSuspiciousEvent = (event) =>
+    const isSecurityAlert = (event) =>
         String(event.outcome || "").toLowerCase() === "blocked"
-        || suspiciousEventNames.has(String(event.event || ""));
+        || securityAlertEventNames.has(String(event.event_name || ""));
 
-    const updateSuspiciousCount = () => {
-        suspiciousCount.textContent = String(
-            tableBody.querySelectorAll('.log-entry[data-suspicious="true"]').length
+    const updateSecurityAlertCount = () => {
+        securityAlertCount.textContent = String(
+            tableBody.querySelectorAll('.log-entry[data-security-alert="true"]').length
         );
+    };
+
+    const rowMatchesActiveView = (row) => activeLogView === "alerts"
+        ? row.dataset.logType === "security" && row.dataset.securityAlert === "true"
+        : activeLogView === "moderation"
+            ? row.dataset.logType === "activity" && row.dataset.moderation === "true"
+            : row.dataset.logType === activeLogView;
+
+    const updateColumnVisibility = () => {
+        const viewRows = Array.from(tableBody.querySelectorAll(".log-entry"))
+            .filter(rowMatchesActiveView);
+
+        tableHeader.querySelectorAll('[data-optional-column="true"]').forEach((header) => {
+            const key = header.dataset.columnKey;
+            const isUsed = viewRows.some((row) => {
+                const cell = Array.from(row.cells).find(
+                    (candidate) => candidate.dataset.columnKey === key
+                );
+                const value = cell ? cell.textContent.trim() : "";
+                return value !== "" && value !== "—";
+            });
+            header.hidden = !isUsed;
+            tableBody.querySelectorAll(".log-entry").forEach((row) => {
+                const cell = Array.from(row.cells).find(
+                    (candidate) => candidate.dataset.columnKey === key
+                );
+                if (cell) cell.hidden = !isUsed;
+            });
+        });
     };
 
     const sortRows = () => {
@@ -215,7 +315,11 @@
         row.className = "log-entry";
         row.dataset.service = String(event.service || "unknown");
         row.dataset.logType = logType;
-        row.dataset.suspicious = String(logType === "security" && isSuspiciousEvent(event));
+        row.dataset.eventName = String(event.event_name || "unknown");
+        row.dataset.moderation = String(
+            logType === "activity" && row.dataset.eventName === "moderator_action"
+        );
+        row.dataset.securityAlert = String(logType === "security" && isSecurityAlert(event));
         row.dataset.outcome = String(event.outcome || "unknown").toLowerCase();
         row.dataset.timestamp = String(event.timestamp || "");
         row.dataset.sequence = String(++eventSequence);
@@ -232,14 +336,24 @@
 
         const name = document.createElement("span");
         name.className = "log-event-name";
-        name.textContent = String(event.event || "security_log");
+        name.textContent = String(event.event_name || "security_log");
+        const action = document.createElement("span");
+        action.className = "log-action-name";
+        action.textContent = String(event.action || "—");
 
-        appendCell(row, timestamp);
-        appendCell(row, service);
-        appendCell(row, outcome);
-        appendCell(row, name);
+        appendCell(row, formatLogId(event.log_id), "", "log_id");
+        appendCell(row, timestamp, "", "timestamp");
+        appendCell(row, service, "", "service");
+        appendCell(row, outcome, "", "outcome");
+        appendCell(row, name, "", "event_name");
+        appendCell(row, action, "", "action");
         detailKeysByType[logType].forEach((key) => {
-            appendCell(row, Object.hasOwn(event, key) ? formatValue(event[key]) : "", "log-detail-value");
+            appendCell(
+                row,
+                Object.hasOwn(event, key) ? formatValue(event[key]) : "",
+                "log-detail-value",
+                key
+            );
         });
 
         tableBody.prepend(row);
@@ -251,7 +365,7 @@
             oldestReceivedRow.remove();
         }
         sortRows();
-        updateSuspiciousCount();
+        updateSecurityAlertCount();
         applyFilter();
     };
 
@@ -268,21 +382,20 @@
             const searchMatches = !searchTerm || Array.from(row.cells).some((cell) =>
                 cell.textContent.toLowerCase().includes(searchTerm)
             );
-            const viewMatches = activeLogView === "suspicious"
-                ? row.dataset.logType === "security" && row.dataset.suspicious === "true"
-                : row.dataset.logType === activeLogView;
+            const viewMatches = rowMatchesActiveView(row);
             if (viewMatches) viewRows += 1;
             row.hidden = !(serviceMatches && outcomeMatches && searchMatches && viewMatches);
             if (!row.hidden) visibleRows += 1;
         });
 
-        const logLabel = activeLogView === "activity"
-            ? "activity records"
-            : activeLogView === "suspicious"
-                ? "suspicious security events"
+        const logLabel = ["activity", "moderation"].includes(activeLogView)
+            ? `${activeLogView} records`
+            : activeLogView === "alerts"
+                ? "security alerts"
                 : "security events";
         empty.textContent = viewRows > 0 ? `No ${logLabel} match the filters.` : `Waiting for ${logLabel}…`;
         empty.hidden = visibleRows > 0;
+        updateColumnVisibility();
     };
 
     filter.addEventListener("change", applyFilter);
@@ -295,15 +408,20 @@
                 candidate.setAttribute("aria-selected", String(candidate === tab));
             });
             const isActivity = activeLogView === "activity";
-            const isSuspicious = activeLogView === "suspicious";
-            pageTitle.textContent = isActivity
+            const isModeration = activeLogView === "moderation";
+            const isAlertView = activeLogView === "alerts";
+            pageTitle.textContent = isModeration
+                ? "Moderation Logs"
+                : isActivity
                 ? "Activity Logs"
-                : isSuspicious ? "Suspicious Security Logs" : "Security Logs";
-            eventNameHeader.textContent = isActivity ? "action" : "Event Name";
-            pageSubtitle.textContent = isActivity
+                : isAlertView ? "Security Alerts" : "Security Logs";
+            eventNameHeader.textContent = "Event Name";
+            pageSubtitle.textContent = isModeration
+                ? "Live audit records for moderator actions."
+                : isActivity
                 ? "Live audit records for user, moderator and administrator actions."
-                : isSuspicious
-                    ? "Security events matching implemented suspicious-activity rules."
+                : isAlertView
+                    ? "Security events matching the implemented alert rules."
                     : "Live security events from all application services.";
             renderDetailHeaders();
             applyFilter();
@@ -324,14 +442,17 @@
         tableHeader.querySelectorAll("[data-detail-key]").forEach((header) => header.remove());
         detailKeysByType.security.length = 0;
         detailKeysByType.activity.length = 0;
-        updateSuspiciousCount();
-        empty.textContent = activeLogView === "activity"
-            ? "Waiting for activity records…"
-            : activeLogView === "suspicious"
-                ? "Waiting for suspicious security events…"
+        updateSecurityAlertCount();
+        updateColumnVisibility();
+        empty.textContent = ["activity", "moderation"].includes(activeLogView)
+            ? `Waiting for ${activeLogView} records…`
+            : activeLogView === "alerts"
+                ? "Waiting for security alerts…"
                 : "Waiting for security events…";
         empty.hidden = false;
     });
+
+    updateColumnVisibility();
 
     const source = new EventSource("/security-logs/stream");
     source.addEventListener("ready", () => {
@@ -340,7 +461,7 @@
     });
     source.addEventListener("security_log", (message) => {
         try {
-            renderEvent(JSON.parse(message.data), "security");
+            renderEvent(normalizeSecurityEvent(JSON.parse(message.data)), "security");
         } catch (_error) {
             // Ignore malformed events instead of inserting untrusted markup.
         }

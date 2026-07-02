@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 from datetime import datetime, timezone
@@ -6,7 +7,12 @@ from pathlib import Path
 
 from flask import g, request, session
 
-from .security_logging import SecurityJsonFormatter, sanitize_log_value
+from .security_logging import (
+    SecurityJsonFormatter,
+    next_log_id,
+    normalize_log_name,
+    sanitize_log_value,
+)
 
 
 _ACTIONS = {
@@ -23,20 +29,30 @@ _ACTIONS = {
     "main.delete_topic_route": "delete_topic",
     "main.edit_topic_route": "update_topic",
     "main.create_thread_route": "create_thread",
-    "main.moderator_hide_comment": "moderator_hide_comment",
-    "main.moderator_delete_comment": "moderator_delete_comment",
-    "main.moderator_delete_thread": "moderator_delete_thread",
-    "main.moderator_dismiss_report": "moderator_dismiss_report",
+    "main.moderator_hide_comment": "hide_comment",
+    "main.moderator_delete_comment": "delete_comment",
+    "main.moderator_delete_thread": "delete_thread",
+    "main.moderator_dismiss_report": "dismiss_report",
+}
+_MODERATION_ENDPOINTS = {
+    "main.moderator_hide_comment",
+    "main.moderator_delete_comment",
+    "main.moderator_delete_thread",
+    "main.moderator_dismiss_report",
 }
 
 
 def _resolve_action(endpoint):
     if endpoint == "main.account":
         return {
-            "profile": "update_user_profile",
-            "password": "change_user_password",
+            "profile": "update_profile",
+            "password": "change_password",
         }.get(request.form.get("action", ""))
     return _ACTIONS.get(endpoint)
+
+
+def _resolve_event_name(endpoint):
+    return "moderator_action" if endpoint in _MODERATION_ENDPOINTS else "user_action"
 
 
 def set_activity_identifiers(**identifiers):
@@ -83,9 +99,11 @@ def configure_activity_logging(app, service_name, *, actor_session_key):
             return response
 
         payload = {
+            "log_id": next_log_id(),
             "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
             "service": service_name,
-            "event": action,
+            "event_name": _resolve_event_name(request.endpoint),
+            "action": normalize_log_name(action),
             "outcome": "success" if 200 <= response.status_code < 400 else "failure",
             "actor_type": "user",
             "actor_id": sanitize_log_value(actor_id, max_length=64),
@@ -103,6 +121,7 @@ def configure_activity_logging(app, service_name, *, actor_session_key):
         return response
 
     app.extensions["activity_logging"] = {"logger": logger, "service_name": service_name}
+    _seed_moderation_logs(app, logger, log_path, service_name)
 
 
 def _add_safe_identifiers(payload):
@@ -121,3 +140,73 @@ def _add_safe_identifiers(payload):
     for key, value in getattr(g, "activity_identifiers", {}).items():
         if value is not None:
             payload[str(key)[:64]] = sanitize_log_value(value, max_length=64)
+
+
+def _seed_moderation_logs(app, logger, log_path, service_name):
+    if os.environ.get("SEED_MODERATION_LOGS", "").lower() not in {"1", "true", "yes"}:
+        return
+    if not log_path:
+        return
+
+    seed_events = (
+        {
+            "timestamp": "2026-05-24T09:30:00.000Z",
+            "action": "dismiss_report",
+            "actor_id": 2,
+            "report_id": 2,
+            "thread_id": 1,
+            "module_id": 1,
+            "endpoint": "main.moderator_dismiss_report",
+        },
+        {
+            "timestamp": "2026-05-24T10:30:00.000Z",
+            "action": "delete_comment",
+            "actor_id": 2,
+            "report_id": 2,
+            "comment_id": 2,
+            "thread_id": 2,
+            "module_id": 1,
+            "endpoint": "main.moderator_delete_comment",
+        },
+    )
+    existing_signatures = set()
+    active_path = Path(log_path)
+    for candidate in active_path.parent.glob(f"{active_path.name}*"):
+        try:
+            with candidate.open("r", encoding="utf-8") as activity_log:
+                for line in activity_log:
+                    try:
+                        event = json.loads(line)
+                    except (TypeError, ValueError):
+                        continue
+                    if isinstance(event, dict):
+                        existing_signatures.add(
+                            (event.get("timestamp"), event.get("action"), event.get("report_id"))
+                        )
+        except OSError:
+            continue
+
+    log_ids = app.extensions["security_logging"]["log_ids"]
+    for seed in seed_events:
+        signature = (seed["timestamp"], seed["action"], seed["report_id"])
+        if signature in existing_signatures:
+            continue
+        payload = {
+            "log_id": log_ids.next(),
+            "timestamp": seed["timestamp"],
+            "service": service_name,
+            "event_name": "moderator_action",
+            "action": seed["action"],
+            "outcome": "success",
+            "actor_type": "user",
+            "actor_id": seed["actor_id"],
+            "actor_role": "moderator",
+            "source_ip": "127.0.0.1",
+            "endpoint": seed["endpoint"],
+            "http_status": 302,
+            "http_method": "POST",
+        }
+        for key in ("report_id", "module_id", "thread_id", "comment_id"):
+            if key in seed:
+                payload[key] = seed[key]
+        logger.info("", extra={"security_event": payload})
