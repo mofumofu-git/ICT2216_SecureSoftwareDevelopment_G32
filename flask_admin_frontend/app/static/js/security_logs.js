@@ -33,6 +33,7 @@
         ["change_user_password", "change_password"],
     ]);
     const securityAlertEventNames = new Set([
+        "security_alert_triggered",
         "authn_login_failure",
         "authn_login_rate_limited",
         "password_reset_request_rate_limited",

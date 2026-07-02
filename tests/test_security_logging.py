@@ -59,6 +59,114 @@ def extract_csrf_token(response):
 
 
 class SecurityLoggingTests(unittest.TestCase):
+    def test_security_correlator_detects_bursts_and_applies_cooldown(self):
+        with project_imports("flask_admin_frontend"):
+            from app.security_correlation import SecurityEventCorrelator
+
+            now = [1000.0]
+            correlator = SecurityEventCorrelator(clock=lambda: now[0])
+            alerts = []
+            for log_id in range(1, 6):
+                alerts.extend(
+                    correlator.evaluate(
+                        {
+                            "log_id": log_id,
+                            "service": "admin_frontend",
+                            "event_name": "authn_login_failure",
+                            "source_ip": "192.0.2.10",
+                            "subject": "sha256:same-account",
+                        }
+                    )
+                )
+                now[0] += 1
+
+            self.assertEqual(len(alerts), 1)
+            self.assertEqual(alerts[0]["action"], "repeated_login_failures")
+            self.assertEqual(alerts[0]["severity"], "high")
+            self.assertEqual(alerts[0]["evidence_log_ids"], [1, 2, 3, 4, 5])
+
+            cooldown_alerts = correlator.evaluate(
+                {
+                    "log_id": 6,
+                    "service": "admin_frontend",
+                    "event_name": "authn_login_failure",
+                    "source_ip": "192.0.2.10",
+                    "subject": "sha256:same-account",
+                }
+            )
+            self.assertEqual(cooldown_alerts, [])
+
+    def test_security_correlator_detects_password_spraying(self):
+        with project_imports("flask_discussion_frontend"):
+            from app.security_correlation import SecurityEventCorrelator
+
+            correlator = SecurityEventCorrelator(clock=lambda: 1000.0)
+            alerts = []
+            for log_id in range(1, 4):
+                alerts.extend(
+                    correlator.evaluate(
+                        {
+                            "log_id": log_id,
+                            "service": "discussion_frontend",
+                            "event_name": "authn_login_failure",
+                            "source_ip": "198.51.100.20",
+                            "subject": f"sha256:account-{log_id}",
+                        }
+                    )
+                )
+
+            spray_alert = next(
+                alert for alert in alerts if alert["action"] == "possible_password_spraying"
+            )
+            self.assertEqual(spray_alert["distinct_subject_count"], 3)
+            self.assertEqual(spray_alert["evidence_log_ids"], [1, 2, 3])
+
+    def test_documented_session_password_reset_and_application_error_rules(self):
+        with project_imports("flask_admin_frontend"):
+            from app.security_correlation import SecurityEventCorrelator
+
+            correlator = SecurityEventCorrelator(clock=lambda: 1000.0)
+
+            session_alerts = []
+            for log_id in range(1, 4):
+                session_alerts.extend(
+                    correlator.evaluate(
+                        {
+                            "log_id": log_id,
+                            "service": "admin_frontend",
+                            "event_name": "session_validation_failed",
+                            "source_ip": "192.0.2.30",
+                        }
+                    )
+                )
+            self.assertEqual(
+                session_alerts[-1]["action"],
+                "repeated_session_validation_failures",
+            )
+
+            password_alerts = correlator.evaluate(
+                {
+                    "log_id": 4,
+                    "service": "discussion_frontend",
+                    "event_name": "password_reset_request_rate_limited",
+                    "source_ip": "192.0.2.40",
+                }
+            )
+            self.assertEqual(password_alerts[0]["action"], "password_reset_abuse")
+
+            application_alerts = []
+            for log_id in range(5, 10):
+                application_alerts.extend(
+                    correlator.evaluate(
+                        {
+                            "log_id": log_id,
+                            "service": "admin_frontend",
+                            "event_name": "application_error",
+                        }
+                    )
+                )
+            self.assertEqual(application_alerts[-1]["action"], "application_error_burst")
+
     def test_numeric_log_id_sequence_persists_across_instances(self):
         with tempfile.TemporaryDirectory() as temp_dir, project_imports("flask_admin_frontend"):
             from app.security_logging import NumericLogIdSequence
@@ -309,6 +417,13 @@ class SecurityLoggingTests(unittest.TestCase):
                 )
                 self.assertEqual(event["outcome"], "failure")
                 self.assertNotIn("invalid-secret-value", json.dumps(capture.events))
+                alert = next(
+                    item for item in capture.events
+                    if item["event_name"] == "security_alert_triggered"
+                )
+                self.assertEqual(alert["action"], "invalid_internal_service_authentication")
+                self.assertEqual(alert["severity"], "critical")
+                self.assertEqual(alert["evidence_log_ids"], [event["log_id"]])
 
     def test_security_logger_sanitizes_injection_and_redacts_sensitive_fields(self):
         with project_imports("flask_discussion_frontend"):

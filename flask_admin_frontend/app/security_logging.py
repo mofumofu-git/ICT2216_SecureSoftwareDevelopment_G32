@@ -11,6 +11,9 @@ from pathlib import Path
 
 from flask import current_app, has_app_context, has_request_context, request, session
 
+from .security_correlation import SecurityEventCorrelator
+from .security_seed import seed_security_alerts
+
 
 _CONTROL_CHARACTER_PATTERN = re.compile(r"[\x00-\x1f\x7f]")
 _SENSITIVE_FIELDS = ("authorization", "cookie", "csrf", "password", "secret", "session", "token")
@@ -119,6 +122,7 @@ def configure_security_logging(
         "actor_session_key": actor_session_key,
         "role_session_key": role_session_key,
         "log_ids": log_ids,
+        "correlator": SecurityEventCorrelator(),
     }
 
     @app.after_request
@@ -130,6 +134,13 @@ def configure_security_logging(
                 level=logging.WARNING,
             )
         return response
+
+    seed_security_alerts(
+        app,
+        log_path,
+        os.environ.get("SEED_SECURITY_ALERT_RULES"),
+        log_security_event,
+    )
 
 
 def log_security_event(
@@ -179,6 +190,20 @@ def log_security_event(
 
     try:
         config["logger"].log(level, "", extra={"security_event": payload})
+        for alert in config["correlator"].evaluate(payload):
+            alert_payload = {
+                "log_id": next_log_id(),
+                "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+                "service": config["service_name"],
+                "event_name": "security_alert_triggered",
+                "outcome": "alert",
+                **alert,
+            }
+            config["logger"].log(
+                logging.WARNING,
+                "",
+                extra={"security_event": alert_payload},
+            )
     except Exception:
         # Logging failures must not interrupt application requests.
         return
