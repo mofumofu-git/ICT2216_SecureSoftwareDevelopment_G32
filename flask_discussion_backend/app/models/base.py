@@ -20,8 +20,4 @@ class RecordMixin:
         return getattr(self, key, default)
 
     def pop(self, key, default=None):
-        if not hasattr(self, key):
-            return default
-        value = getattr(self, key)
-        delattr(self, key)
-        return value
+        return self.__dict__.pop(key, default)

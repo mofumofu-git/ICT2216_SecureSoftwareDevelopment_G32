@@ -120,7 +120,8 @@ class UserRepository:
     def find_valid_password_reset_token(self, token_hash):
         row = db_helper.fetch_one(
             """
-            SELECT token_id, user_id
+            SELECT token_id, user_id,
+                   TIMESTAMPDIFF(SECOND, NOW(), expires_at) AS seconds_remaining
             FROM password_reset_tokens
             WHERE token_hash = %s
               AND used_at IS NULL
@@ -146,9 +147,17 @@ class UserRepository:
                     (user.user_password, user.user_id),
                 )
                 cursor.execute(
-                    "UPDATE password_reset_tokens SET used_at = NOW() WHERE token_id = %s",
+                    """
+                    UPDATE password_reset_tokens
+                    SET used_at = NOW()
+                    WHERE token_id = %s
+                      AND used_at IS NULL
+                      AND expires_at > NOW()
+                    """,
                     (token_id,),
                 )
+                if getattr(cursor, "rowcount", 1) != 1:
+                    raise ValueError("This reset link is invalid or expired.")
             db.commit()
         except Exception:
             db.rollback()

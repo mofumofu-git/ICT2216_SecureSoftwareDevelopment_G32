@@ -111,6 +111,8 @@ def reset_password(token):
 
     error = ""
     success = ""
+    seconds_remaining = 0
+    link_valid = False
     if request.method == "POST":
         limit_key = f"discussion-reset-submit:{request.remote_addr}:{token}"
         if rate_limiter.is_limited(limit_key, limit=5, window_seconds=60 * 60):
@@ -121,7 +123,14 @@ def reset_password(token):
                 reason="too_many_attempts",
             )
             error = "Too many reset attempts. Please request a new reset link later."
-            return render_template("reset_password.html", error=error, success=success, token=token), 429
+            return render_template(
+                "reset_password.html",
+                error=error,
+                success=success,
+                token=token,
+                seconds_remaining=seconds_remaining,
+                link_valid=link_valid,
+            ), 429
         password = request.form.get("password", "")
         confirm_password = request.form.get("confirm_password", "")
         try:
@@ -142,4 +151,19 @@ def reset_password(token):
             )
             error = str(exc)
 
-    return render_template("reset_password.html", error=error, success=success, token=token)
+    if not success:
+        try:
+            status = auth_service.get_password_reset_status(token)
+            seconds_remaining = status["seconds_remaining"]
+            link_valid = True
+        except ValueError as exc:
+            error = str(exc)
+
+    return render_template(
+        "reset_password.html",
+        error=error,
+        success=success,
+        token=token,
+        seconds_remaining=seconds_remaining,
+        link_valid=link_valid,
+    )

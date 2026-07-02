@@ -41,3 +41,4 @@ class UserSessionStatus(RecordMixin):
 class PasswordResetToken(RecordMixin):
     token_id: int = 0
     user_id: int = 0
+    seconds_remaining: int = 0

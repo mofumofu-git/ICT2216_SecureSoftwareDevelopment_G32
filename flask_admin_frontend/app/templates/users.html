@@ -27,7 +27,17 @@
                     </div>
                     <div class="form-group">
                         <label for="password">Password</label>
-                        <input type="password" id="password" name="password" minlength="8" required>
+                        <input type="password" id="password" name="password" minlength="8" maxlength="64" required autocomplete="new-password" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,64}" title="Use 8-64 characters with at least one uppercase letter, lowercase letter, number, and special character." data-password-input aria-describedby="password-requirements">
+                        <div class="password-requirements" id="password-requirements" data-password-requirements>
+                            <span>Password must include:</span>
+                            <ul>
+                                <li data-password-rule="length">8–64 characters</li>
+                                <li data-password-rule="lowercase">One lowercase letter</li>
+                                <li data-password-rule="uppercase">One uppercase letter</li>
+                                <li data-password-rule="number">One number</li>
+                                <li data-password-rule="special">One special character</li>
+                            </ul>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label for="enrolled_program">Programme</label>

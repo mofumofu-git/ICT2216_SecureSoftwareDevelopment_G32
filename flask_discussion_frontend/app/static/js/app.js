@@ -20,6 +20,82 @@
         }
     }
 
+    function initializePasswordRequirements() {
+        const checks = {
+            length: (value) => value.length >= 8 && value.length <= 64,
+            lowercase: (value) => /[a-z]/.test(value),
+            uppercase: (value) => /[A-Z]/.test(value),
+            number: (value) => /\d/.test(value),
+            special: (value) => /[^A-Za-z0-9\s]/.test(value),
+        };
+
+        document.querySelectorAll("[data-password-input]").forEach((input) => {
+            const requirementsId = input.getAttribute("aria-describedby");
+            const requirements = requirementsId ? document.getElementById(requirementsId) : null;
+            if (!requirements) {
+                return;
+            }
+
+            function updateRequirements() {
+                Object.entries(checks).forEach(([rule, check]) => {
+                    const item = requirements.querySelector(`[data-password-rule="${rule}"]`);
+                    if (!item) {
+                        return;
+                    }
+                    const isMet = check(input.value);
+                    item.classList.toggle("is-met", isMet);
+                    item.setAttribute("aria-label", `${isMet ? "Met" : "Not met"}: ${item.textContent}`);
+                });
+            }
+
+            input.addEventListener("input", updateRequirements);
+            updateRequirements();
+        });
+    }
+
+    function startPasswordResetCountdown() {
+        const countdown = document.querySelector("[data-reset-countdown]");
+        if (!countdown) {
+            return;
+        }
+
+        let secondsRemaining = Number.parseInt(countdown.dataset.secondsRemaining, 10);
+        if (!Number.isFinite(secondsRemaining)) {
+            return;
+        }
+
+        const form = countdown.closest(".login-card")?.querySelector("form");
+        const expiredMessage = document.querySelector("[data-reset-expired-message]");
+
+        function render() {
+            const safeSeconds = Math.max(0, secondsRemaining);
+            const minutes = Math.floor(safeSeconds / 60);
+            const seconds = safeSeconds % 60;
+            countdown.textContent = `${minutes}:${String(seconds).padStart(2, "0")}`;
+
+            if (safeSeconds === 0) {
+                if (form) {
+                    form.hidden = true;
+                }
+                if (expiredMessage) {
+                    expiredMessage.hidden = false;
+                }
+                return false;
+            }
+            return true;
+        }
+
+        if (!render()) {
+            return;
+        }
+        const timer = window.setInterval(() => {
+            secondsRemaining -= 1;
+            if (!render()) {
+                window.clearInterval(timer);
+            }
+        }, 1000);
+    }
+
     document.addEventListener("click", (event) => {
         const openButton = event.target.closest("[data-modal-open]");
         if (openButton) {
@@ -68,4 +144,7 @@
             closeNavigation();
         }
     });
+
+    initializePasswordRequirements();
+    startPasswordResetCountdown();
 }());
