@@ -93,6 +93,12 @@ class AuthService:
         if reset is None:
             raise ValueError("This reset link is invalid or expired.")
 
+        account = self.user_repository.find_account_by_id(reset["user_id"])
+        if account is None:
+            raise ValueError("This reset link is invalid or expired.")
+        if verify_password(account["user_password"], password):
+            raise ValueError("New password cannot be the same as your current password.")
+
         user = User(user_id=reset["user_id"], user_password=hash_password(password))
         self.user_repository.update_password_and_use_reset_token(user, reset["token_id"])
 

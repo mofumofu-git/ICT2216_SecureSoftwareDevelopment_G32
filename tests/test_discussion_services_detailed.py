@@ -565,7 +565,7 @@ def test_discussion_authentication_rejects_incorrect_password():
 def test_password_reset_rejects_invalid_inputs_and_consumes_valid_token():
     with project_imports("flask_discussion_backend"):
         from app.auth.services import AuthService
-        from app.security import verify_password
+        from app.security import hash_password, verify_password
 
         repository = Mock()
         service = AuthService(repository)
@@ -582,11 +582,34 @@ def test_password_reset_rejects_invalid_inputs_and_consumes_valid_token():
         with pytest.raises(ValueError, match="invalid or expired"):
             service.reset_password("token", "new-password", "new-password")
         repository.find_valid_password_reset_token.return_value = {"user_id": 7, "token_id": 9}
+        repository.find_account_by_id.return_value = {"user_password": hash_password("old-password")}
         assert service.reset_password("token", "new-password", "new-password") is None
         updated_user, token_id = repository.update_password_and_use_reset_token.call_args.args
         assert updated_user.user_id == 7
         assert verify_password(updated_user.user_password, "new-password") is True
         assert token_id == 9
+
+
+def test_password_reset_rejects_current_password_without_consuming_token():
+    with project_imports("flask_discussion_backend"):
+        from app.auth.services import AuthService
+        from app.security import hash_password
+
+        repository = Mock()
+        repository.find_valid_password_reset_token.return_value = {"user_id": 7, "token_id": 9}
+        repository.find_account_by_id.return_value = {
+            "user_id": 7,
+            "user_password": hash_password("current-password"),
+        }
+
+        with pytest.raises(ValueError, match="cannot be the same as your current password"):
+            AuthService(repository).reset_password(
+                "token",
+                "current-password",
+                "current-password",
+            )
+
+        repository.update_password_and_use_reset_token.assert_not_called()
 
 
 def test_password_reset_status_returns_remaining_time_and_rejects_used_or_expired_token():
