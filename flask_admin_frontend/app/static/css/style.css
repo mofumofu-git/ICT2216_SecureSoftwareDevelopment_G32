@@ -1255,6 +1255,10 @@ input[type="checkbox"] {
     background: #f8f9f7;
 }
 
+.log-table tbody tr[data-outcome="alert"] > td {
+    background-color: #fee2e2;
+}
+
 .log-service,
 .log-outcome {
     border-radius: 999px;
@@ -1274,6 +1278,7 @@ input[type="checkbox"] {
 
 .log-outcome-failure,
 .log-outcome-blocked,
+.log-outcome-alert,
 .log-outcome-error {
     background: #4c1d24;
     color: #fda4af;

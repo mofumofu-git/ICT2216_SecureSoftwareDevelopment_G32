@@ -8,23 +8,13 @@ docker compose up
 # Security logs
 
 Each Flask service writes rotating JSON Lines security logs to its own named
-Docker volume at `/var/log/security/security.jsonl`. Logs rotate at 10 MiB and
-retain five backups, while the same events remain available through
-`docker compose logs`.
+Docker volume at `/var/log/security/security.jsonl`. 
 
-The admin and discussion frontends also write authenticated state-changing
+The admin and discussion frontends write authenticated state-changing
 actions to `/var/log/security/activity.jsonl`. These audit records contain
-actor IDs, action names, safe target identifiers, HTTP outcomes, and timestamps;
-form content and credentials are never recorded.
+actor IDs, action names, target identifiers, HTTP outcomes, and timestamps.
 
-Every new security and activity record has a sequential integer `log_id`. The
-sequence is shared by a service's security and activity files and persists
-across application restarts. Use `(service, log_id)` to identify a record in the
-combined viewer. Security and activity records use `event_name` and, where
-applicable, `action`. Both names follow the lowercase `snake_case` convention.
-Activity event names categorise records as `admin_action`, `user_action`, or
-`moderator_action`; actions remain role-neutral (for example,
-`dismiss_report`).
+Use `(service, log_id)` to identify a record in the combined viewer. 
 
 Administrators can view the combined real-time feed at:
 
@@ -32,17 +22,17 @@ Administrators can view the combined real-time feed at:
 http://localhost:5001/security-logs
 ```
 
-The Security Logs, Activity Logs, and filtered Moderation Logs tabs and their
-server-sent-events endpoints
-require a valid administrator session. The admin frontend mounts the other
-services' log volumes read-only.
-`docker compose down` preserves these volumes; `docker compose down -v` deletes
-them.
+The Security Logs, Activity Logs, and filtered Moderation Logs tabs require a valid administrator session. 
 
-For development, `SEED_MODERATION_LOGS=true` seeds two idempotent
-`moderator_action` records that correspond to the reviewed reports in
-`sql_database/seed_data.sql`. Their free-text report reasons remain in the
-database and are not copied into the audit log.
+Each service performs server-side security-event correlation even when the log
+viewer is closed. Correlation emits `security_alert_triggered` records for:
+
+- five login failures from one IP within 15 minutes;
+- login failures against three accounts from one IP within 10 minutes;
+- three CSRF/authorization failures within 5 minutes;
+- three session-validation failures within 10 minutes;
+- password-reset rate limiting or invalid internal-service authentication; and
+- five application errors from one service within 5 minutes.
 
 # Password reset email:
 The discussion backend sends password reset links with Python's built-in

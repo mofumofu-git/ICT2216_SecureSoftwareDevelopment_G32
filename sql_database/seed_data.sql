@@ -175,3 +175,12 @@ VALUES
 -- Moderation audit records use the JSONL activity-log format rather than a
 -- database table. In the Docker development environment, the discussion
 -- frontend seeds matching `moderator_action` records into activity.jsonl once.
+
+-- -------------------------------------------------------------
+-- Seed security alerts
+-- -------------------------------------------------------------
+-- Security alerts use the JSONL security-log format rather than a database
+-- table. Docker's SEED_SECURITY_ALERT_RULES settings seed trigger events for
+-- session-validation failures, password-reset abuse, invalid internal-service
+-- authentication, and application-error bursts. The real server-side
+-- correlator converts those triggers into idempotent example alert records.
