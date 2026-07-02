@@ -3,6 +3,8 @@ import json
 import logging
 import os
 import re
+import threading
+import fcntl
 from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -14,11 +16,59 @@ _CONTROL_CHARACTER_PATTERN = re.compile(r"[\x00-\x1f\x7f]")
 _SENSITIVE_FIELDS = ("authorization", "cookie", "csrf", "password", "secret", "session", "token")
 
 
+class NumericLogIdSequence:
+    """Generate persistent, per-service integer log IDs."""
+
+    def __init__(self, counter_path=None):
+        self.counter_path = Path(counter_path) if counter_path else None
+        self._value = 0
+        self._lock = threading.Lock()
+
+    def next(self):
+        with self._lock:
+            if self.counter_path is None:
+                self._value += 1
+                return self._value
+
+            try:
+                self.counter_path.parent.mkdir(parents=True, exist_ok=True)
+                with self.counter_path.open("a+", encoding="utf-8") as counter:
+                    fcntl.flock(counter.fileno(), fcntl.LOCK_EX)
+                    counter.seek(0)
+                    raw_value = counter.read().strip()
+                    stored_value = int(raw_value) if raw_value.isdigit() else 0
+                    value = max(stored_value, self._value) + 1
+                    counter.seek(0)
+                    counter.truncate()
+                    counter.write(str(value))
+                    counter.flush()
+                    os.fsync(counter.fileno())
+                    os.chmod(self.counter_path, 0o600)
+                    fcntl.flock(counter.fileno(), fcntl.LOCK_UN)
+                    self._value = value
+                    return value
+            except (OSError, ValueError):
+                self._value += 1
+                return self._value
+
+
+_fallback_log_ids = NumericLogIdSequence()
+
+
 class SecurityJsonFormatter(logging.Formatter):
+    def __init__(self, log_id_factory=None):
+        super().__init__()
+        self.log_id_factory = log_id_factory or _fallback_log_ids.next
+
     def format(self, record):
         event = getattr(record, "security_event", None)
         if not isinstance(event, dict):
-            event = {"event": "security_log", "message": sanitize_log_value(record.getMessage())}
+            event = {
+                "log_id": self.log_id_factory(),
+                "event_name": "security_log",
+                "message": sanitize_log_value(record.getMessage()),
+            }
+            record.security_event = event
         return json.dumps(event, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
 
 
@@ -36,13 +86,17 @@ def configure_security_logging(
         existing_handler.close()
     logger.handlers.clear()
 
-    formatter = SecurityJsonFormatter()
+    log_path = os.environ.get("SECURITY_LOG_PATH")
+    counter_path = os.environ.get("LOG_ID_COUNTER_PATH")
+    if not counter_path and log_path:
+        counter_path = str(Path(log_path).parent / ".log_id_counter")
+    log_ids = NumericLogIdSequence(counter_path)
+    formatter = SecurityJsonFormatter(log_ids.next)
 
     stream_handler = logging.StreamHandler()
     stream_handler.setFormatter(formatter)
     logger.addHandler(stream_handler)
 
-    log_path = os.environ.get("SECURITY_LOG_PATH")
     if log_path:
         try:
             Path(log_path).parent.mkdir(parents=True, exist_ok=True)
@@ -64,6 +118,7 @@ def configure_security_logging(
         "service_name": service_name,
         "actor_session_key": actor_session_key,
         "role_session_key": role_session_key,
+        "log_ids": log_ids,
     }
 
     @app.after_request
@@ -95,9 +150,10 @@ def log_security_event(
         return
 
     payload = {
+        "log_id": next_log_id(),
         "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
         "service": config["service_name"],
-        "event": sanitize_log_value(event, max_length=96),
+        "event_name": normalize_log_name(event),
         "outcome": sanitize_log_value(outcome, max_length=32),
     }
 
@@ -141,6 +197,21 @@ def sanitize_log_value(value, *, max_length=256):
         return value
     text = _CONTROL_CHARACTER_PATTERN.sub("?", str(value or ""))
     return text[:max_length]
+
+
+def normalize_log_name(value):
+    """Return the canonical lowercase snake_case name used by all logs."""
+    text = sanitize_log_value(value, max_length=96).strip().lower()
+    return re.sub(r"[^a-z0-9]+", "_", text).strip("_") or "unknown"
+
+
+def next_log_id():
+    if has_app_context():
+        config = current_app.extensions.get("security_logging", {})
+        sequence = config.get("log_ids")
+        if sequence is not None:
+            return sequence.next()
+    return _fallback_log_ids.next()
 
 
 def _sanitize_field(key, value):

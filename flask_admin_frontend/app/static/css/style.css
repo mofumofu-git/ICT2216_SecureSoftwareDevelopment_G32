@@ -1290,6 +1290,22 @@ input[type="checkbox"] {
         align-items: flex-start;
     }
 
+    .log-tabs {
+        flex-wrap: nowrap;
+        max-width: 100%;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: thin;
+        scroll-snap-type: x proximity;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .log-tab {
+        flex: 0 0 auto;
+        scroll-snap-align: start;
+        white-space: nowrap;
+    }
+
     .log-toolbar {
         align-items: stretch;
         flex-direction: column;

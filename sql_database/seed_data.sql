@@ -172,8 +172,6 @@ VALUES
 -- -------------------------------------------------------------
 -- Seed moderation logs
 -- -------------------------------------------------------------
--- INSERT INTO `moderation_logs`
--- (`log_id`, `moderator_id`, `target_type`, `target_id`, `action`, `reason`, `created_at`)
--- VALUES
--- (1, 2, 'thread_report', 2, 'dismiss_report', 'Report reviewed and no moderation action was required.', '2026-05-24 09:30:00'),
--- (2, 2, 'comment_report', 2, 'action_report', 'Comment report reviewed and action was taken.', '2026-05-24 10:30:00');
+-- Moderation audit records use the JSONL activity-log format rather than a
+-- database table. In the Docker development environment, the discussion
+-- frontend seeds matching `moderator_action` records into activity.jsonl once.

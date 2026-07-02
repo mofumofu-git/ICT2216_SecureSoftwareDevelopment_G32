@@ -59,6 +59,18 @@ def extract_csrf_token(response):
 
 
 class SecurityLoggingTests(unittest.TestCase):
+    def test_numeric_log_id_sequence_persists_across_instances(self):
+        with tempfile.TemporaryDirectory() as temp_dir, project_imports("flask_admin_frontend"):
+            from app.security_logging import NumericLogIdSequence
+
+            counter_path = Path(temp_dir) / ".log_id_counter"
+            first_sequence = NumericLogIdSequence(counter_path)
+            self.assertEqual(first_sequence.next(), 1)
+            self.assertEqual(first_sequence.next(), 2)
+
+            restarted_sequence = NumericLogIdSequence(counter_path)
+            self.assertEqual(restarted_sequence.next(), 3)
+
     def test_activity_logger_records_safe_admin_action_without_form_content(self):
         with project_imports("flask_admin_frontend"):
             from flask import Blueprint, Flask, request, session
@@ -95,7 +107,10 @@ class SecurityLoggingTests(unittest.TestCase):
 
             self.assertEqual(response.status_code, 302)
             event = capture.events[-1]
-            self.assertEqual(event["event"], "update_user_details")
+            self.assertEqual(event["event_name"], "admin_action")
+            self.assertEqual(event["action"], "update_user_details")
+            self.assertIsInstance(event["log_id"], int)
+            self.assertGreater(event["log_id"], 0)
             self.assertEqual(event["actor_id"], 7)
             self.assertEqual(event["target_user_id"], "42")
             self.assertEqual(event["http_method"], "POST")
@@ -110,10 +125,33 @@ class SecurityLoggingTests(unittest.TestCase):
                 data={"action": "set_role", "user_id": "43", "is_moderator": "1"},
             )
             role_event = capture.events[-1]
-            self.assertEqual(role_event["event"], "change_user_role")
+            self.assertEqual(role_event["action"], "change_user_role")
             self.assertEqual(role_event["target_user_id"], "43")
             self.assertEqual(role_event["assigned_role"], "moderator")
             self.assertNotIn("is_moderator", role_event)
+
+    def test_moderator_activity_uses_canonical_event_and_action_names(self):
+        with project_imports("flask_discussion_frontend"):
+            from app.activity_logging import _resolve_action, _resolve_event_name
+
+            endpoint = "main.moderator_dismiss_report"
+            self.assertEqual(_resolve_event_name(endpoint), "moderator_action")
+            self.assertEqual(_resolve_action(endpoint), "dismiss_report")
+
+    def test_account_activity_actions_are_role_neutral(self):
+        for project_dir in ("flask_admin_frontend", "flask_discussion_frontend"):
+            with self.subTest(project_dir=project_dir), project_imports(project_dir):
+                from flask import Flask
+
+                from app.activity_logging import _resolve_action
+
+                flask_app = Flask(__name__)
+                with flask_app.test_request_context(
+                    "/account",
+                    method="POST",
+                    data={"action": "password"},
+                ):
+                    self.assertEqual(_resolve_action("main.account"), "change_password")
 
     def test_security_logger_persists_json_lines_when_path_is_configured(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -133,8 +171,13 @@ class SecurityLoggingTests(unittest.TestCase):
                     for handler in logger.handlers:
                         handler.flush()
 
-                    events = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
-                    self.assertEqual(events[-1]["event"], "persistent_test")
+                    events = [
+                        json.loads(line)
+                        for line in log_path.read_text(encoding="utf-8").splitlines()
+                    ]
+                    self.assertEqual(events[-1]["event_name"], "persistent_test")
+                    self.assertIsInstance(events[-1]["log_id"], int)
+                    self.assertGreater(events[-1]["log_id"], 0)
                     self.assertEqual(events[-1]["service"], "admin_frontend")
                 finally:
                     for handler in logger.handlers:
@@ -143,11 +186,31 @@ class SecurityLoggingTests(unittest.TestCase):
 
     def test_admin_log_stream_combines_history_and_new_events(self):
         with tempfile.TemporaryDirectory() as temp_dir, project_imports("flask_admin_frontend"):
-            from app.routes.security_logs import SERVICES, stream_security_logs
+            from app.routes.security_logs import SERVICES, _event_from_line, stream_security_logs
+
+            self.assertIsNone(
+                _event_from_line(
+                    "admin_frontend",
+                    json.dumps({"timestamp": "2026-01-01T00:00:00Z", "event": "missing_id"}),
+                )
+            )
+            self.assertIsNone(
+                _event_from_line(
+                    "admin_frontend",
+                    json.dumps({"log_id": "legacy-uuid", "event": "non_numeric_id"}),
+                )
+            )
 
             paths = {service: Path(temp_dir) / f"{service}.jsonl" for service in SERVICES}
             paths["discussion_backend"].write_text(
-                json.dumps({"timestamp": "2026-01-01T00:00:00Z", "event": "history", "service": "forged"})
+                json.dumps(
+                    {
+                        "log_id": 1,
+                        "timestamp": "2026-01-01T00:00:00Z",
+                        "event": "history",
+                        "service": "forged",
+                    }
+                )
                 + "\n",
                 encoding="utf-8",
             )
@@ -159,7 +222,14 @@ class SecurityLoggingTests(unittest.TestCase):
                 self.assertIn('"service":"discussion_backend"', historical)
 
                 paths["admin_backend"].write_text(
-                    json.dumps({"timestamp": "2026-01-01T00:00:01Z", "event": "new_event"}) + "\n",
+                    json.dumps(
+                        {
+                            "log_id": 2,
+                            "timestamp": "2026-01-01T00:00:01Z",
+                            "event": "new_event",
+                        }
+                    )
+                    + "\n",
                     encoding="utf-8",
                 )
                 live = next(generator)
@@ -204,13 +274,16 @@ class SecurityLoggingTests(unittest.TestCase):
                     )
                 self.assertEqual(failed_login.status_code, 200)
 
-                event_names = [event["event"] for event in capture.events]
+                event_names = [event["event_name"] for event in capture.events]
                 self.assertIn("csrf_validation_failed", event_names)
                 self.assertIn("authn_login_failure", event_names)
                 serialized_events = json.dumps(capture.events)
                 self.assertNotIn("attacker@example.com", serialized_events)
                 self.assertNotIn("never-log-this", serialized_events)
-                auth_event = next(event for event in capture.events if event["event"] == "authn_login_failure")
+                auth_event = next(
+                    event for event in capture.events
+                    if event["event_name"] == "authn_login_failure"
+                )
                 self.assertRegex(auth_event["subject"], r"^sha256:[0-9a-f]{16}$")
 
     def test_backends_log_invalid_service_authentication(self):
@@ -231,7 +304,8 @@ class SecurityLoggingTests(unittest.TestCase):
 
                 self.assertEqual(response.status_code, 401)
                 event = next(
-                    item for item in capture.events if item["event"] == "service_authentication_failure"
+                    item for item in capture.events
+                    if item["event_name"] == "service_authentication_failure"
                 )
                 self.assertEqual(event["outcome"], "failure")
                 self.assertNotIn("invalid-secret-value", json.dumps(capture.events))
@@ -266,7 +340,7 @@ class SecurityLoggingTests(unittest.TestCase):
 
             encoded = SecurityJsonFormatter().format(record)
             self.assertEqual(len(encoded.splitlines()), 1)
-            self.assertEqual(json.loads(encoded)["event"], "test_security_event")
+            self.assertEqual(json.loads(encoded)["event_name"], "test_security_event")
 
     def test_logging_failure_does_not_break_application_code(self):
         with project_imports("flask_admin_frontend"):
