@@ -38,9 +38,9 @@ class AccountService:
             raise ValueError("Admin account not found.")
         if not verify_password(admin.admin_password, current_password):
             raise ValueError("Current password is incorrect.")
-        validate_password(new_password)
         if new_password != confirm_password:
             raise ValueError("New passwords do not match.")
+        validate_password(new_password)
 
         admin.admin_password = hash_password(new_password)
         self.admin_repository.update_password(admin)

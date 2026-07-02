@@ -346,6 +346,43 @@ a:hover {
     margin-bottom: 1rem;
 }
 
+.password-requirements {
+    margin-top: 0.6rem;
+    padding: 0.7rem 0.8rem;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-surface-soft);
+    color: var(--color-text-muted);
+    font-size: 0.78rem;
+}
+
+.password-requirements > span {
+    font-weight: 700;
+}
+
+.password-requirements ul {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0.4rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.password-requirements li::before {
+    content: "○";
+    display: inline-block;
+    width: 1.15rem;
+    font-weight: 700;
+}
+
+.password-requirements li.is-met {
+    color: #16803c;
+}
+
+.password-requirements li.is-met::before {
+    content: "✓";
+}
+
 .form-group label {
     display: block;
     margin-bottom: 0.35rem;

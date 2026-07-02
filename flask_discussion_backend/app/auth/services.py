@@ -26,6 +26,7 @@ class AuthService:
         return self.user_repository.find_by_email(email)
 
     def create_user(self, email, password, name, enrolled_program, cohort):
+        validate_password(password)
         user = User(
             user_email=email,
             user_password=hash_password(password),
@@ -85,9 +86,9 @@ class AuthService:
             raise ValueError("Invalid reset link.")
         if not password or not confirm_password:
             raise ValueError("Please complete all password fields.")
-        validate_password(password)
         if password != confirm_password:
             raise ValueError("Passwords do not match.")
+        validate_password(password)
 
         reset = self.user_repository.find_valid_password_reset_token(self._hash_token(token))
         if reset is None:
