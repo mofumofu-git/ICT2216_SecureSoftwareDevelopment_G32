@@ -44,3 +44,68 @@ rmdir /s /q sql_database\mysql_data
 mkdir sql_database\mysql_data
 docker compose build --no-cache
 docker compose up -d
+
+# Unit test suite
+
+The `tests` directory contains isolated tests for all four Flask projects. The
+tests mock repositories, backend HTTP calls, SMTP, and database connections;
+Docker, MySQL, and live backend services are not required.
+
+## Install and run
+
+From the repository root, install the test dependencies once:
+
+```powershell
+python -m pip install -r tests/requirements.txt
+```
+
+Then run the complete test suite with:
+
+```powershell
+.\run_tests.cmd
+```
+
+The runner can be called from any directory and returns a non-zero exit code
+when any test fails. The equivalent direct command is:
+
+```powershell
+python -m pytest tests -v
+```
+
+Run with line coverage:
+
+```powershell
+python -m pytest tests -q `
+  --cov=flask_admin_backend/app `
+  --cov=flask_admin_frontend/app `
+  --cov=flask_discussion_backend/app `
+  --cov=flask_discussion_frontend/app `
+  --cov-report=term-missing
+```
+
+## Coverage areas
+
+- validation, normalization, password hashing, and authorization helpers;
+- admin authentication, accounts, users, modules, and dashboard services;
+- discussion authentication, password reset, accounts, topics, threads,
+  comments, reports, engagement, history, and module services;
+- frontend RPC clients, nested response wrapping, and error translation;
+- backend RPC authorization, dispatch, error responses, and serialization;
+- repository SQL construction, parameter binding, row-to-model conversion,
+  graph deletion order, atomic commits, and rollback behavior;
+- frontend form parsing, validation errors, authorization failures, redirects,
+  moderator actions, and service-result-to-HTTP-status mapping;
+- database helper connection caching, query execution, commits, and cleanup;
+- session registries, cookie/session smoke behavior, CSRF, rate limiting,
+  security headers, route registration, and login/logout controls;
+- dataclass models and dictionary-compatible record helpers.
+
+## Expected failures
+
+There are currently no expected failures. Fixed defects remain covered by
+regression tests.
+
+The PyMySQL fallback in `tests/conftest.py` is intentionally unusable. It
+permits service tests to run on a host without the database driver while
+raising an assertion if a unit test accidentally attempts a real database
+connection.

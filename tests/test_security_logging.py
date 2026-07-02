@@ -69,15 +69,21 @@ class SecurityLoggingTests(unittest.TestCase):
                 from app.security_logging import log_security_event
 
                 flask_app = app.create_app()
-                with flask_app.app_context():
-                    log_security_event("persistent_test", outcome="success")
+                logger = flask_app.extensions["security_logging"]["logger"]
+                try:
+                    with flask_app.app_context():
+                        log_security_event("persistent_test", outcome="success")
 
-                for handler in flask_app.extensions["security_logging"]["logger"].handlers:
-                    handler.flush()
+                    for handler in logger.handlers:
+                        handler.flush()
 
-                events = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
-                self.assertEqual(events[-1]["event"], "persistent_test")
-                self.assertEqual(events[-1]["service"], "admin_frontend")
+                    events = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
+                    self.assertEqual(events[-1]["event"], "persistent_test")
+                    self.assertEqual(events[-1]["service"], "admin_frontend")
+                finally:
+                    for handler in logger.handlers:
+                        handler.close()
+                    logger.handlers.clear()
 
     def test_admin_log_stream_combines_history_and_new_events(self):
         with tempfile.TemporaryDirectory() as temp_dir, project_imports("flask_admin_frontend"):

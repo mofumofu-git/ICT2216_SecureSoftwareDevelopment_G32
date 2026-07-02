@@ -11,6 +11,7 @@ from email.utils import formataddr
 from ..dao.user_repository import UserRepository
 from ..models import User
 from ..security import hash_password, verify_password
+from ..security_utils.validation import validate_password
 
 
 logger = logging.getLogger(__name__)
@@ -73,8 +74,7 @@ class AuthService:
             raise ValueError("Invalid reset link.")
         if not password or not confirm_password:
             raise ValueError("Please complete all password fields.")
-        if len(password) > 64:
-            raise ValueError("Password must be 64 characters or fewer.")
+        validate_password(password)
         if password != confirm_password:
             raise ValueError("Passwords do not match.")
 
