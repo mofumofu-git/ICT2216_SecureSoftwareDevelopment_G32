@@ -1,15 +1,32 @@
 from flask import Flask
 
+from .logs_monitoring.activity_audit_logger import configure_activity_logging
 from .auth import auth_bp, current_user
 from .routes import main_bp
 from .security_controls import register_security_controls
+from .logs_monitoring.security_event_logger import configure_security_logging
 
 
 def create_app():
     app = Flask(__name__)
     app.config.from_object("app.config.Config")
 
-    register_security_controls(app, login_endpoint="auth.login", session_key="user_id")
+    configure_security_logging(
+        app,
+        "discussion_frontend",
+        actor_session_key="user_id",
+    )
+    configure_activity_logging(
+        app,
+        "discussion_frontend",
+        actor_session_key="user_id",
+    )
+    register_security_controls(
+        app,
+        login_endpoint="auth.login",
+        session_key="user_id",
+        authenticated_endpoint="main.modules",
+    )
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
 

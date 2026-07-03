@@ -1,8 +1,11 @@
+import logging
+
 from flask import render_template, request, session
 
 from . import main_bp
 from ..auth import current_user, login_required
 from ..auth.services import auth_service
+from ..logs_monitoring.security_event_logger import log_security_event
 from ..services.account import account_service
 from ..services.history import history_service
 
@@ -64,6 +67,16 @@ def account():
                 password_success = "Password changed."
             except ValueError as exc:
                 password_error = str(exc)
+
+            log_security_event(
+                "account_security_change",
+                outcome="success" if password_success else "failure",
+                level=logging.INFO if password_success else logging.WARNING,
+                actor_type="user",
+                actor_id=user["id"],
+                action="change_password",
+                reason=None if password_success else "credential_or_policy_failure",
+            )
 
     return render_template(
         "account.html",

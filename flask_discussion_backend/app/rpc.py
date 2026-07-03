@@ -1,3 +1,4 @@
+import logging
 import secrets
 from dataclasses import is_dataclass
 from datetime import date, datetime
@@ -15,6 +16,7 @@ from .services.modules import module_service
 from .services.reports import report_service
 from .services.threads import thread_service
 from .services.topics import topic_service
+from .logs_monitoring.security_event_logger import log_security_event
 
 rpc_bp = Blueprint("rpc", __name__)
 
@@ -83,6 +85,12 @@ def health():
 @rpc_bp.route("/rpc", methods=("POST",))
 def rpc():
     if not _authorized():
+        log_security_event(
+            "service_authentication_failure",
+            outcome="failure",
+            level=logging.WARNING,
+            reason="invalid_internal_token",
+        )
         abort(401)
 
     payload = request.get_json(silent=True) or {}
@@ -110,6 +118,14 @@ def rpc():
         return jsonify({"ok": False, "error": {"type": "ValueError", "message": str(exc)}})
     except Exception:
         current_app.logger.exception("Unhandled discussion backend RPC error")
+        log_security_event(
+            "application_error",
+            outcome="error",
+            level=logging.ERROR,
+            target=target_name,
+            method=method_name,
+            reason="unhandled_rpc_exception",
+        )
         return jsonify(
             {
                 "ok": False,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import secrets
 import sys
 import unittest
 from contextlib import contextmanager
@@ -40,6 +41,8 @@ class ErrorHandlingTests(unittest.TestCase):
 
                 flask_app = app.create_app()
                 flask_app.config.update(TESTING=True)
+                internal_token = secrets.token_urlsafe(32)
+                flask_app.config["INTERNAL_TOKEN"] = internal_token
 
                 def fail():
                     raise RuntimeError("internal implementation detail")
@@ -49,7 +52,7 @@ class ErrorHandlingTests(unittest.TestCase):
                     response = flask_app.test_client().post(
                         "/rpc",
                         json={"target": "failing_service", "method": "fail", "args": [], "kwargs": {}},
-                        headers={"X-Internal-Token": flask_app.config["INTERNAL_TOKEN"]},
+                        headers={"X-Internal-Token": internal_token},
                     )
 
                 log_exception.assert_called_once()

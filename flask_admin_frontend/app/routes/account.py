@@ -2,6 +2,7 @@ from flask import render_template, request, session
 
 from . import main_bp
 from ..auth import current_admin, login_required
+from ..logs_monitoring.security_event_logger import log_security_event
 from ..services.account import account_service
 from ..services.dashboard import dashboard_service
 
@@ -43,8 +44,23 @@ def account():
                     new_password,
                     confirm_password,
                 )
+                log_security_event(
+                    "account_security_change",
+                    outcome="success",
+                    actor_type="administrator",
+                    actor_id=admin["id"],
+                    action="change_password",
+                )
                 password_success = "Password changed."
             except ValueError as exc:
+                log_security_event(
+                    "account_security_change",
+                    outcome="failure",
+                    actor_type="administrator",
+                    actor_id=admin["id"],
+                    action="change_password",
+                    reason="credential_or_policy_failure",
+                )
                 password_error = str(exc)
 
     return render_template(

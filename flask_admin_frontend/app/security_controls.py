@@ -1,18 +1,41 @@
+import logging
 import secrets
 import time
 from collections import defaultdict, deque
 from datetime import timedelta
 from html import escape
 
-from flask import abort, redirect, render_template, request, session, url_for
+from flask import (
+    flash,
+    g,
+    has_request_context,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from flask.sessions import SecureCookieSessionInterface
 from markupsafe import Markup
+from werkzeug.exceptions import BadRequest
 
-from .auth.session import SESSION_LAST_ACTIVITY_KEY, validate_authenticated_session
+from .auth.session import (
+    SESSION_LAST_ACTIVITY_KEY,
+    clear_pending_mfa,
+    pending_mfa,
+    validate_authenticated_session,
+)
+from .logs_monitoring.security_event_logger import log_security_event
 
 
 CSRF_SESSION_KEY = "csrf_token"
 LAST_ACTIVITY_KEY = SESSION_LAST_ACTIVITY_KEY
 SESSION_TIMEOUT_SECONDS = 30 * 60
+MFA_EXPIRED_MESSAGE = "Your verification session has expired. Please sign in again."
+MFA_POST_ENDPOINTS = {"auth.verify_otp", "auth.resend_otp"}
+MFA_VERIFY_ENDPOINT = "auth.verify_otp"
+LOGIN_EXPIRED_MESSAGE = "Your sign-in page has expired. Please try again."
+MFA_IN_PROGRESS_MESSAGE = "Please complete the verification already in progress."
 CSP_POLICY = (
     "default-src 'self'; "
     "base-uri 'self'; "
@@ -26,6 +49,17 @@ CSP_POLICY = (
     "font-src 'self'; "
     "connect-src 'self'"
 )
+
+
+class CsrfValidationError(BadRequest):
+    pass
+
+
+class PassiveSafeSessionInterface(SecureCookieSessionInterface):
+    def save_session(self, app, session, response):
+        if has_request_context() and getattr(g, "suppress_session_cookie", False):
+            return
+        super().save_session(app, session, response)
 
 
 class InMemoryRateLimiter:
@@ -63,21 +97,40 @@ def csrf_field():
 def verify_csrf_token():
     submitted = request.form.get("csrf_token", "")
     if not secrets.compare_digest(get_csrf_token(), submitted):
-        abort(400)
+        log_security_event(
+            "csrf_validation_failed",
+            outcome="failure",
+            level=logging.WARNING,
+            reason="missing_or_invalid_token",
+        )
+        raise CsrfValidationError()
 
 
-def register_security_controls(app, login_endpoint, session_key):
+def register_security_controls(app, login_endpoint, session_key, authenticated_endpoint):
     idle_timeout_seconds = int(app.config.get("SESSION_IDLE_TIMEOUT_SECONDS", SESSION_TIMEOUT_SECONDS))
     app.permanent_session_lifetime = timedelta(seconds=idle_timeout_seconds)
+    app.session_interface = PassiveSafeSessionInterface()
 
     @app.before_request
     def enforce_security_controls():
         if request.endpoint == "static":
             return None
 
+        actor_id = session.get(session_key)
         session_status = validate_authenticated_session(idle_timeout_seconds)
-        if session_status in {"invalid", "expired"} and request.endpoint != login_endpoint:
-            return redirect(url_for(login_endpoint))
+        g.auth_session_status = session_status
+        if session_status in {"invalid", "expired"}:
+            log_security_event(
+                "session_validation_failed",
+                outcome="failure",
+                level=logging.WARNING,
+                actor_type="administrator",
+                actor_id=actor_id,
+                reason=session_status,
+            )
+            g.suppress_session_cookie = request.endpoint != login_endpoint or request.method == "GET"
+            if request.endpoint != login_endpoint:
+                return redirect(url_for(login_endpoint))
 
         if request.method == "POST":
             verify_csrf_token()
@@ -103,6 +156,30 @@ def register_security_controls(app, login_endpoint, session_key):
     def bad_request(error):
         return render_template("error.html", status_code=400, title="Bad request"), 400
 
+    @app.errorhandler(CsrfValidationError)
+    def invalid_csrf(error):
+        if (
+            request.method == "POST"
+            and request.endpoint == login_endpoint
+            and bool(request.form.get("csrf_token", ""))
+        ):
+            if pending_mfa() is not None:
+                flash(MFA_IN_PROGRESS_MESSAGE)
+                return redirect(url_for(MFA_VERIFY_ENDPOINT))
+            flash(LOGIN_EXPIRED_MESSAGE)
+            return redirect(url_for(login_endpoint))
+
+        if request.method == "POST" and request.endpoint in MFA_POST_ENDPOINTS:
+            if getattr(g, "auth_session_status", None) == "valid":
+                return redirect(url_for(authenticated_endpoint))
+            if pending_mfa() is not None:
+                flash(MFA_IN_PROGRESS_MESSAGE)
+                return redirect(url_for(MFA_VERIFY_ENDPOINT))
+            clear_pending_mfa()
+            flash(MFA_EXPIRED_MESSAGE)
+            return redirect(url_for(login_endpoint))
+        return bad_request(error)
+
     @app.errorhandler(403)
     def forbidden(error):
         return render_template("error.html", status_code=403, title="Access denied"), 403
@@ -113,4 +190,10 @@ def register_security_controls(app, login_endpoint, session_key):
 
     @app.errorhandler(500)
     def server_error(error):
+        log_security_event(
+            "application_error",
+            outcome="error",
+            level=logging.ERROR,
+            reason="unhandled_frontend_exception",
+        )
         return render_template("error.html", status_code=500, title="Something went wrong"), 500

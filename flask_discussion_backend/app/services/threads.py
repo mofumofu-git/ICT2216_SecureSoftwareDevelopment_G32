@@ -31,6 +31,11 @@ class ThreadService:
         return thread_id
 
     def get_threads(self, topic_id=None, search=None, filter_by="all", sort_by="newest", user_id=None):
+        if topic_id is None or user_id is None:
+            return []
+        topic = self.topic_repository.find_by_id(topic_id)
+        if topic is None or not access_control.can_access_module(module_service, topic["module_id"], user_id):
+            return []
         search = normalize_search_query(search) if search is not None else None
         rows = self.thread_repository.find_many(topic_id, search, filter_by, sort_by, user_id)
         for row in rows:

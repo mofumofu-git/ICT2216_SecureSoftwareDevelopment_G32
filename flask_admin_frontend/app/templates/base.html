@@ -20,6 +20,7 @@
             <a href="{{ url_for('main.dashboard') }}" class="nav-link">Dashboard</a>
             <a href="{{ url_for('main.modules') }}" class="nav-link">Modules</a>
             <a href="{{ url_for('main.users') }}" class="nav-link">Users</a>
+            <a href="{{ url_for('main.security_logs') }}" class="nav-link">Logs</a>
             <a href="{{ url_for('main.account') }}" class="admin-name">{{ current_admin.name }}</a>
             <form class="nav-logout-form" method="post" action="{{ url_for('auth.logout') }}">
                 {{ csrf_field() }}

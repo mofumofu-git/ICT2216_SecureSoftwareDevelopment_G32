@@ -3,11 +3,13 @@
         <div class="comment-meta">
             <span class="{{ comment.avatar_class }}" aria-hidden="true">{{ comment.author_initial }}</span>
             <span class="{{ comment.author_class }}">{{ comment.author }}</span>
-            {% if comment.is_best_answer %}
-            <span class="reported-label">Best Answer</span>
-            {% endif %}
             <span class="comment-time">{{ comment.created_at }}</span>
         </div>
+        {% if comment.is_best_answer %}
+        <div class="comment-author-details">
+            <span class="reported-label">Best Answer</span>
+        </div>
+        {% endif %}
     </div>
     <p class="{{ comment.body_class }}">{{ comment.body }}</p>
 

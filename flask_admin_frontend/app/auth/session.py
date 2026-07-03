@@ -3,7 +3,7 @@ import secrets
 import time
 from functools import wraps
 
-from flask import redirect, request, session, url_for
+from flask import abort, g, redirect, request, session, url_for
 
 from ..backend_client import RemoteService
 
@@ -14,6 +14,8 @@ SESSION_NONCE_KEY = "_session_nonce"
 SESSION_ISSUED_AT_KEY = "_session_issued_at"
 SESSION_LAST_ACTIVITY_KEY = "_last_activity"
 SESSION_FINGERPRINT_KEY = "_session_fingerprint"
+PENDING_ACCOUNT_KEY = "_pending_mfa_account_id"
+PENDING_CHALLENGE_KEY = "_pending_mfa_challenge_id"
 
 AUTH_SESSION_KEYS = {
     "admin_id",
@@ -57,6 +59,26 @@ class ActiveSessionRegistry:
 active_session_registry = ActiveSessionRegistry()
 
 
+def begin_pending_mfa(account_id, challenge_id):
+    session.clear()
+    session[PENDING_ACCOUNT_KEY] = int(account_id)
+    session[PENDING_CHALLENGE_KEY] = str(challenge_id)
+
+
+def pending_mfa():
+    account_id = _session_int(PENDING_ACCOUNT_KEY)
+    challenge_id = session.get(PENDING_CHALLENGE_KEY)
+    if account_id is None or not isinstance(challenge_id, str) or not challenge_id:
+        clear_pending_mfa()
+        return None
+    return {"account_id": account_id, "challenge_id": challenge_id}
+
+
+def clear_pending_mfa():
+    session.pop(PENDING_ACCOUNT_KEY, None)
+    session.pop(PENDING_CHALLENGE_KEY, None)
+
+
 def start_admin_session(admin):
     admin_id = int(admin.admin_id)
     now = int(time.time())
@@ -81,15 +103,15 @@ def end_admin_session():
 
 
 def current_admin():
+    if getattr(g, "auth_session_status", None) in {"invalid", "expired"}:
+        return None
+
     admin_id = _session_int("admin_id")
     if admin_id is None:
-        if _has_auth_session():
-            session.clear()
         return None
 
     admin = admin_repository.find_by_id(admin_id)
     if admin is None:
-        _clear_authenticated_session()
         return None
 
     session["admin_email"] = admin.admin_email
@@ -123,24 +145,19 @@ def validate_authenticated_session(idle_timeout_seconds):
         or not isinstance(fingerprint, str)
         or not fingerprint
     ):
-        _clear_authenticated_session()
         return "invalid"
 
     if not active_session_registry.is_current(admin_id, nonce):
-        session.clear()
         return "invalid"
 
     if not secrets.compare_digest(fingerprint, request_fingerprint()):
-        _clear_authenticated_session()
         return "invalid"
 
     now = int(time.time())
     if now - last_activity > int(idle_timeout_seconds):
-        _clear_authenticated_session()
         return "expired"
 
     if admin_repository.find_by_id(admin_id) is None:
-        _clear_authenticated_session()
         return "invalid"
 
     session.permanent = True
@@ -159,6 +176,19 @@ def login_required(view):
     def wrapped_view(*args, **kwargs):
         if current_admin() is None:
             return redirect(url_for("auth.login"))
+        return view(*args, **kwargs)
+
+    return wrapped_view
+
+
+def administrator_required(view):
+    @wraps(view)
+    def wrapped_view(*args, **kwargs):
+        admin = current_admin()
+        if admin is None:
+            return redirect(url_for("auth.login"))
+        if admin.get("role") != ROLE_ADMINISTRATOR:
+            abort(403)
         return view(*args, **kwargs)
 
     return wrapped_view

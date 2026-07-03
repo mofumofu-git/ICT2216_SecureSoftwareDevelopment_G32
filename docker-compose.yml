@@ -1,3 +1,9 @@
+x-default-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
 
   # ── Discussion frontend (Flask, presentation tier) ────────────────────────
@@ -14,9 +20,14 @@ services:
       SESSION_COOKIE_SECURE: "false"
       SESSION_IDLE_TIMEOUT_SECONDS: "1800"
       BACKEND_URL: "http://10.10.1.20:8000"
-      INTERNAL_TOKEN: "dev-internal-token-change-me"
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:-}"
+      SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
+      ACTIVITY_LOG_PATH: "/var/log/security/activity.jsonl"
+      SEED_MODERATION_LOGS: "true"
+      SEED_SECURITY_ALERT_RULES: "password_reset"
     volumes:
       - ./flask_discussion_frontend:/app
+      - discussion_frontend_security_logs:/var/log/security
     depends_on:
       discussion_backend:
         condition: service_started
@@ -26,6 +37,7 @@ services:
       discussion_link:
         ipv4_address: 10.10.1.10
     restart: unless-stopped
+    logging: *default-logging
 
   # ── Discussion backend (Flask, logic + data tier) ─────────────────────────
   # No published ports. Reachable only by discussion_frontend (discussion_link).
@@ -35,15 +47,26 @@ services:
       context: ./flask_discussion_backend
       dockerfile: Dockerfile
     environment:
-      FLASK_SECRET_KEY: "dev-change-me"
-      INTERNAL_TOKEN: "dev-internal-token-change-me"
+      FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:-}"
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:-}"
       DB_HOST: "10.10.3.30"
       DB_PORT: "3306"
       DB_NAME: website
       DB_USER: root
       DB_PASS: ""
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-}"
+      SMTP_FROM: "${SMTP_FROM:-}"
+      SMTP_FROM_NAME: "${SMTP_FROM_NAME:-}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASS: "${SMTP_PASS:-}"
+      SMTP_TLS: "${SMTP_TLS:-}"
+      OTP_PEPPER: "${OTP_PEPPER:-}"
+      SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
+      SEED_SECURITY_ALERT_RULES: "service_authentication"
     volumes:
       - ./flask_discussion_backend:/app
+      - discussion_backend_security_logs:/var/log/security
     depends_on:
       db:
         condition: service_healthy
@@ -52,7 +75,9 @@ services:
         ipv4_address: 10.10.1.20
       discussion_data:
         ipv4_address: 10.10.3.20
+      mail_egress:
     restart: unless-stopped
+    logging: *default-logging
 
   # ── Admin frontend (Flask, presentation tier) ─────────────────────────────
   admin_frontend:
@@ -66,9 +91,17 @@ services:
       SESSION_COOKIE_SECURE: "false"
       SESSION_IDLE_TIMEOUT_SECONDS: "1800"
       BACKEND_URL: "http://10.10.2.20:8000"
-      INTERNAL_TOKEN: "dev-internal-token-change-me"
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:-}"
+      SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
+      SEED_SECURITY_ALERT_RULES: "session_validation,application_error"
+      ACTIVITY_LOG_PATH: "/var/log/security/activity.jsonl"
+      SECURITY_LOG_SOURCE_ROOT: "/var/log/security-sources"
     volumes:
       - ./flask_admin_frontend:/app
+      - admin_frontend_security_logs:/var/log/security
+      - discussion_frontend_security_logs:/var/log/security-sources/discussion_frontend:ro
+      - discussion_backend_security_logs:/var/log/security-sources/discussion_backend:ro
+      - admin_backend_security_logs:/var/log/security-sources/admin_backend:ro
     depends_on:
       admin_backend:
         condition: service_started
@@ -78,6 +111,7 @@ services:
       admin_link:
         ipv4_address: 10.10.2.10
     restart: unless-stopped
+    logging: *default-logging
 
   # ── Admin backend (Flask, logic + data tier) ──────────────────────────────
   admin_backend:
@@ -85,16 +119,26 @@ services:
       context: ./flask_admin_backend
       dockerfile: Dockerfile
     environment:
-      FLASK_SECRET_KEY: "admin-dev-change-me"
-      INTERNAL_TOKEN: "dev-internal-token-change-me"
+      FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:-}"
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:-}"
       DB_HOST: "10.10.4.30"
       DB_PORT: "3306"
       ADMIN_DB_NAME: admin
       SITE_DB_NAME: website
       DB_USER: root
       DB_PASS: ""
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-}"
+      SMTP_FROM: "${SMTP_FROM:-}"
+      SMTP_FROM_NAME: "${SMTP_FROM_NAME:-}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASS: "${SMTP_PASS:-}"
+      SMTP_TLS: "${SMTP_TLS:-}"
+      OTP_PEPPER: "${OTP_PEPPER:-}"
+      SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
     volumes:
       - ./flask_admin_backend:/app
+      - admin_backend_security_logs:/var/log/security
     depends_on:
       db:
         condition: service_healthy
@@ -103,7 +147,9 @@ services:
         ipv4_address: 10.10.2.20
       admin_data:
         ipv4_address: 10.10.4.20
+      mail_egress:
     restart: unless-stopped
+    logging: *default-logging
 
   # ── Database (MySQL 8) ────────────────────────────────────────────────────
   # No published ports. Only the two backends share a network with it; neither
@@ -128,6 +174,7 @@ services:
       admin_data:
         ipv4_address: 10.10.4.30
     restart: unless-stopped
+    logging: *default-logging
 
 networks:
   # Internet-facing: only the frontends attach here (plus their published ports).
@@ -164,3 +211,14 @@ networks:
     ipam:
       config:
         - subnet: 10.10.4.0/24
+
+  # Outbound-only use case for both backends to reach the SMTP server.
+  # No backend ports are published, so this does not expose either Flask backend.
+  mail_egress:
+    driver: bridge
+
+volumes:
+  discussion_frontend_security_logs:
+  discussion_backend_security_logs:
+  admin_frontend_security_logs:
+  admin_backend_security_logs:

@@ -182,6 +182,8 @@ def like(thread_id):
     result = engagement_service.cast_like(target_type, target_id, user["id"])
     if result == "not_found":
         abort(404)
+    if result == "forbidden":
+        abort(403)
 
     anchor = "#replies"
     if target_type == "comment":

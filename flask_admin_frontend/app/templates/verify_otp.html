@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Verify Admin Sign In{% endblock %}
+
+{% block content %}
+<main class="login-wrapper">
+    <div class="login-card card">
+        <h1>Check your email</h1>
+        <p class="subtitle">A six-digit verification code was sent to your registered email address. It expires in 3 minutes.</p>
+        {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+        {% if success %}<div class="alert alert-success" role="status">{{ success }}</div>{% endif %}
+        <form method="post" action="{{ url_for('auth.verify_otp') }}" novalidate>
+            {{ csrf_field() }}
+            <div class="form-group">
+                <label for="otp">Verification code</label>
+                <input type="text" id="otp" name="otp" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code">
+            </div>
+            <button type="submit" class="btn btn-primary">Verify and Sign In</button>
+        </form>
+        <form method="post" action="{{ url_for('auth.resend_otp') }}">
+            {{ csrf_field() }}
+            <button type="submit" class="btn btn-secondary">Resend Code</button>
+        </form>
+        <form method="post" action="{{ url_for('auth.logout') }}">
+            {{ csrf_field() }}
+            <button type="submit" class="btn btn-link">Cancel</button>
+        </form>
+    </div>
+</main>
+{% endblock %}

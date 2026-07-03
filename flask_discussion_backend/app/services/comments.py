@@ -14,6 +14,13 @@ class CommentService:
         self.user_repository = user_repository or UserRepository()
 
     def get_comments(self, thread_id, viewer_id=None):
+        thread = self.thread_repository.find_by_id(thread_id)
+        if (
+            thread is None
+            or viewer_id is None
+            or not access_control.can_access_module(module_service, thread["module_id"], viewer_id)
+        ):
+            return [], 0
         rows = self.comment_repository.find_by_thread(thread_id, viewer_id)
         for row in rows:
             row["children"] = []

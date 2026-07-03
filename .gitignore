@@ -1,5 +1,10 @@
 sql_database/mysql_data/
+/env
+.venv/
 
 # Python cache files
 __pycache__/
 *.py[cod]
+.env
+.env.*
+!.env.example

@@ -53,9 +53,9 @@ class AccountService:
             raise ValueError("Account not found.")
         if not verify_password(account["user_password"], current_password):
             raise ValueError("Current password is incorrect.")
-        validate_password(new_password)
         if new_password != confirm_password:
             raise ValueError("New passwords do not match.")
+        validate_password(new_password)
         self.update_user_password(user_id, new_password)
         return self.get_user_account(user_id)
 

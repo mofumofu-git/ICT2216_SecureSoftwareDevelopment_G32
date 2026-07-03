@@ -72,11 +72,22 @@ class UserService:
         if self.user_repository.email_exists(email, exclude_user_id=user_id):
             raise ValueError("Another user with that email already exists.")
 
+        changed_fields = []
+        if user.user_name != name:
+            changed_fields.append("user_name")
+        if user.user_email.casefold() != email.casefold():
+            changed_fields.append("user_email")
+        if user.enrolled_program != enrolled_program:
+            changed_fields.append("enrolled_program")
+        if user.cohort != cohort:
+            changed_fields.append("cohort")
+
         user.user_name = name
         user.user_email = email
         user.enrolled_program = enrolled_program
         user.cohort = cohort
-        return self.user_repository.update_user_details(user)
+        self.user_repository.update_user_details(user)
+        return {"changed_fields": changed_fields}
 
     def update_user_account_status(self, user_id, account_status):
         if user_id <= 0:
