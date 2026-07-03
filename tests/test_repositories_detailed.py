@@ -539,3 +539,155 @@ def test_discussion_engagement_rejects_invalid_missing_self_and_database_failure
         with patch("app.dao.engagement_repository.db_helper", helper), pytest.raises(RuntimeError):
             EngagementRepository().toggle_like("thread", 1, 7)
         assert failed.rollbacks == 1
+
+
+def test_admin_user_repository_successful_graph_deletion_and_empty_dependency_paths():
+    with project_imports("flask_admin_backend"):
+        from app.dao.user_repository import UserRepository
+
+        helper = Mock()
+        empty_graph_db = TransactionDB(results=[[], [], []])
+        helper.get_site_db.return_value = empty_graph_db
+        with patch("app.dao.user_repository.db_helper", helper):
+            assert UserRepository().collect_user_delete_graph(7) == ([], [], [])
+
+        delete_db = TransactionDB()
+        helper.get_site_db.return_value = delete_db
+        with patch("app.dao.user_repository.db_helper", helper):
+            UserRepository().delete_user_graph(7, [10], [20], [21])
+        assert delete_db.commits == 1
+        assert delete_db.rollbacks == 0
+        statements = [sql for sql, _ in delete_db.test_cursor.executions]
+        assert statements[-1] == "DELETE FROM users WHERE user_id = %s"
+        assert any("DELETE FROM comments WHERE thread_id IN" in sql for sql in statements)
+
+
+def test_admin_user_role_transaction_rolls_back_on_database_failure():
+    with project_imports("flask_admin_backend"):
+        from app.dao.user_repository import UserRepository
+        from app.models import User
+
+        database = TransactionDB(fail_at=1)
+        helper = Mock(get_site_db=Mock(return_value=database))
+        with patch("app.dao.user_repository.db_helper", helper), pytest.raises(RuntimeError):
+            UserRepository().update_moderator_status(User(9, "User", is_moderator=False))
+        assert database.commits == 0
+        assert database.rollbacks == 1
+
+
+def test_admin_module_repository_writes_models_and_rolls_back_all_transaction_types():
+    with project_imports("flask_admin_backend"):
+        from app.dao.module_repository import ModuleRepository
+        from app.models import Module, ModuleAssignment
+
+        helper = Mock()
+        helper.get_site_db.return_value = "site-db"
+        helper.execute.side_effect = [5, 1]
+        module = Module(2, "ICT2", "Testing", "Description")
+        with patch("app.dao.module_repository.db_helper", helper):
+            repository = ModuleRepository()
+            assert repository.insert_module(module) == 5
+            assert repository.update_module(module) == 1
+
+        values = [ModuleAssignment(2, 7, "Moderator")]
+        for method_name, records in (
+            ("replace_programs", ["Security"]),
+            ("replace_moderators", values),
+            ("replace_access_users", values),
+        ):
+            database = TransactionDB(fail_at=1)
+            helper.get_site_db.return_value = database
+            with patch("app.dao.module_repository.db_helper", helper), pytest.raises(RuntimeError):
+                getattr(repository, method_name)(2, records)
+            assert database.rollbacks == 1
+            assert database.commits == 0
+
+        empty_delete = TransactionDB()
+        helper.get_site_db.return_value = empty_delete
+        with patch("app.dao.module_repository.db_helper", helper):
+            repository.delete_module_graph(2, [], [])
+        assert empty_delete.commits == 1
+
+        failed_delete = TransactionDB(fail_at=1)
+        helper.get_site_db.return_value = failed_delete
+        with patch("app.dao.module_repository.db_helper", helper), pytest.raises(RuntimeError):
+            repository.delete_module_graph(2, [10], [20])
+        assert failed_delete.rollbacks == 1
+
+
+def test_discussion_report_repository_invalid_operations_fallback_lookup_and_rollbacks():
+    with project_imports("flask_discussion_backend"):
+        from app.dao.report_repository import ReportRepository
+
+        helper = Mock()
+        repository = ReportRepository(Mock())
+        with patch("app.dao.report_repository.db_helper", helper):
+            with pytest.raises(ValueError, match="Invalid report target"):
+                repository.pending_report_exists("topic", 1, 7)
+            with pytest.raises(ValueError, match="Invalid report target"):
+                repository.insert_report("topic", 1, 7, "Reason")
+
+            helper.fetch_one.side_effect = [
+                None,
+                {"report_id": 2, "target_type": "comment", "target_id": 20},
+            ]
+            result = repository.find_target_for_moderator(2, 9)
+            assert result.target_type == "comment"
+            assert result.target_id == 20
+
+            helper.fetch_one.side_effect = [
+                {"report_id": 2, "target_type": "comment", "target_id": 20}
+            ]
+            assert repository.find_target_for_moderator(2, 9, "comment").target_id == 20
+
+        for method_name in ("hide_reported_comment", "delete_reported_thread"):
+            database = TransactionDB(fail_at=1)
+            helper.get_db.return_value = database
+            with patch("app.dao.report_repository.db_helper", helper), pytest.raises(RuntimeError):
+                getattr(repository, method_name)(20, 9)
+            assert database.rollbacks == 1
+            assert database.commits == 0
+
+
+def test_discussion_content_transactions_roll_back_and_empty_comment_delete_returns():
+    with project_imports("flask_discussion_backend"):
+        from app.dao.comment_repository import CommentRepository
+        from app.dao.thread_repository import ThreadRepository
+        from app.dao.topic_repository import TopicRepository
+
+        helper = Mock()
+        for operation in (
+            lambda: CommentRepository().select_best_answer(10, 20, 7, 8),
+            lambda: CommentRepository().delete_with_reports(20, 7),
+            lambda: ThreadRepository().soft_delete_with_reports(10, 7),
+            lambda: TopicRepository().delete_graph(3),
+        ):
+            database = TransactionDB(fail_at=1)
+            helper.get_db.return_value = database
+            with patch("app.dao.comment_repository.db_helper", helper), patch(
+                "app.dao.thread_repository.db_helper", helper
+            ), patch("app.dao.topic_repository.db_helper", helper), pytest.raises(RuntimeError):
+                operation()
+            assert database.rollbacks == 1
+            assert database.commits == 0
+
+        empty_delete = TransactionDB(results=[[]])
+        helper.get_db.return_value = empty_delete
+        repository = CommentRepository()
+        with patch("app.dao.comment_repository.db_helper", helper), patch.object(
+            repository, "_find_comment_subtree_ids", return_value=[]
+        ):
+            repository.delete_with_reports(20, 7)
+        assert empty_delete.commits == 0
+        assert empty_delete.rollbacks == 0
+
+
+@pytest.mark.parametrize("filter_by,fragment", (("unanswered", "NOT EXISTS"), ("answered", "EXISTS")))
+def test_discussion_thread_repository_builds_answer_state_filters(filter_by, fragment):
+    with project_imports("flask_discussion_backend"):
+        from app.dao.thread_repository import ThreadRepository
+
+        helper = Mock(fetch_all=Mock(return_value=[]))
+        with patch("app.dao.thread_repository.db_helper", helper):
+            ThreadRepository().find_many(3, filter_by=filter_by, user_id=7)
+        assert fragment in helper.fetch_all.call_args.args[0]
