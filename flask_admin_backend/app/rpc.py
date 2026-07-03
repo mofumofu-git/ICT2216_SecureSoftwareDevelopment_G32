@@ -12,7 +12,7 @@ from .services.account import account_service
 from .services.dashboard import dashboard_service
 from .services.modules import module_service
 from .services.users import user_service
-from .security_logging import log_security_event
+from .logs_monitoring.security_event_logger import log_security_event
 
 rpc_bp = Blueprint("rpc", __name__)
 

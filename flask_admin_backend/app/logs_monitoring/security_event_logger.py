@@ -11,8 +11,8 @@ from pathlib import Path
 
 from flask import current_app, has_app_context, has_request_context, request, session
 
-from .security_correlation import SecurityEventCorrelator
-from .security_seed import seed_security_alerts
+from .security_alert_detector import SecurityEventCorrelator
+from .seed import seed_security_alerts
 
 
 _CONTROL_CHARACTER_PATTERN = re.compile(r"[\x00-\x1f\x7f]")

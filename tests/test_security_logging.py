@@ -61,7 +61,7 @@ def extract_csrf_token(response):
 class SecurityLoggingTests(unittest.TestCase):
     def test_security_correlator_detects_bursts_and_applies_cooldown(self):
         with project_imports("flask_admin_frontend"):
-            from app.security_correlation import SecurityEventCorrelator
+            from app.logs_monitoring.security_alert_detector import SecurityEventCorrelator
 
             now = [1000.0]
             correlator = SecurityEventCorrelator(clock=lambda: now[0])
@@ -98,7 +98,7 @@ class SecurityLoggingTests(unittest.TestCase):
 
     def test_security_correlator_detects_password_spraying(self):
         with project_imports("flask_discussion_frontend"):
-            from app.security_correlation import SecurityEventCorrelator
+            from app.logs_monitoring.security_alert_detector import SecurityEventCorrelator
 
             correlator = SecurityEventCorrelator(clock=lambda: 1000.0)
             alerts = []
@@ -123,7 +123,7 @@ class SecurityLoggingTests(unittest.TestCase):
 
     def test_documented_session_password_reset_and_application_error_rules(self):
         with project_imports("flask_admin_frontend"):
-            from app.security_correlation import SecurityEventCorrelator
+            from app.logs_monitoring.security_alert_detector import SecurityEventCorrelator
 
             correlator = SecurityEventCorrelator(clock=lambda: 1000.0)
 
@@ -169,7 +169,7 @@ class SecurityLoggingTests(unittest.TestCase):
 
     def test_numeric_log_id_sequence_persists_across_instances(self):
         with tempfile.TemporaryDirectory() as temp_dir, project_imports("flask_admin_frontend"):
-            from app.security_logging import NumericLogIdSequence
+            from app.logs_monitoring.security_event_logger import NumericLogIdSequence
 
             counter_path = Path(temp_dir) / ".log_id_counter"
             first_sequence = NumericLogIdSequence(counter_path)
@@ -183,7 +183,7 @@ class SecurityLoggingTests(unittest.TestCase):
         with project_imports("flask_admin_frontend"):
             from flask import Blueprint, Flask, request, session
 
-            from app.activity_logging import configure_activity_logging, set_activity_result
+            from app.logs_monitoring.activity_audit_logger import configure_activity_logging, set_activity_result
 
             flask_app = Flask(__name__)
             flask_app.config["SECRET_KEY"] = "test-secret"
@@ -240,7 +240,7 @@ class SecurityLoggingTests(unittest.TestCase):
 
     def test_moderator_activity_uses_canonical_event_and_action_names(self):
         with project_imports("flask_discussion_frontend"):
-            from app.activity_logging import _resolve_action, _resolve_event_name
+            from app.logs_monitoring.activity_audit_logger import _resolve_action, _resolve_event_name
 
             endpoint = "main.moderator_dismiss_report"
             self.assertEqual(_resolve_event_name(endpoint), "moderator_action")
@@ -251,7 +251,7 @@ class SecurityLoggingTests(unittest.TestCase):
             with self.subTest(project_dir=project_dir), project_imports(project_dir):
                 from flask import Flask
 
-                from app.activity_logging import _resolve_action
+                from app.logs_monitoring.activity_audit_logger import _resolve_action
 
                 flask_app = Flask(__name__)
                 with flask_app.test_request_context(
@@ -268,7 +268,7 @@ class SecurityLoggingTests(unittest.TestCase):
                 "flask_admin_frontend"
             ):
                 import app
-                from app.security_logging import log_security_event
+                from app.logs_monitoring.security_event_logger import log_security_event
 
                 flask_app = app.create_app()
                 logger = flask_app.extensions["security_logging"]["logger"]
@@ -428,7 +428,7 @@ class SecurityLoggingTests(unittest.TestCase):
     def test_security_logger_sanitizes_injection_and_redacts_sensitive_fields(self):
         with project_imports("flask_discussion_frontend"):
             import app
-            from app.security_logging import SecurityJsonFormatter, log_security_event
+            from app.logs_monitoring.security_event_logger import SecurityJsonFormatter, log_security_event
 
             flask_app = app.create_app()
             flask_app.config.update(TESTING=True)
@@ -460,7 +460,7 @@ class SecurityLoggingTests(unittest.TestCase):
     def test_logging_failure_does_not_break_application_code(self):
         with project_imports("flask_admin_frontend"):
             import app
-            from app.security_logging import log_security_event
+            from app.logs_monitoring.security_event_logger import log_security_event
 
             flask_app = app.create_app()
             logger = flask_app.extensions["security_logging"]["logger"]

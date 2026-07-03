@@ -2,7 +2,7 @@ from flask import Flask
 
 from .db import close_db
 from .rpc import rpc_bp
-from .security_logging import configure_security_logging
+from .logs_monitoring.security_event_logger import configure_security_logging
 
 
 def create_app():

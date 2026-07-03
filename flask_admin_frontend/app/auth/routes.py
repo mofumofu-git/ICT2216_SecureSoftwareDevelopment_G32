@@ -5,7 +5,7 @@ from flask import Blueprint, redirect, render_template, request, session, url_fo
 from .services import auth_service
 from .session import current_admin, end_admin_session, start_admin_session
 from ..security_controls import rate_limiter
-from ..security_logging import log_security_event, pseudonymize_identifier
+from ..logs_monitoring.security_event_logger import log_security_event, pseudonymize_identifier
 
 auth_bp = Blueprint("auth", __name__)
 

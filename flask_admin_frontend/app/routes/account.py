@@ -2,7 +2,7 @@ from flask import render_template, request, session
 
 from . import main_bp
 from ..auth import current_admin, login_required
-from ..security_logging import log_security_event
+from ..logs_monitoring.security_event_logger import log_security_event
 from ..services.account import account_service
 from ..services.dashboard import dashboard_service
 

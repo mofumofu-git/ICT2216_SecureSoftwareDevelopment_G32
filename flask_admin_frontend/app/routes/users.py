@@ -1,9 +1,9 @@
 from flask import current_app, render_template, request
 
 from . import main_bp
-from ..activity_logging import set_activity_result
+from ..logs_monitoring.activity_audit_logger import set_activity_result
 from ..auth import login_required
-from ..security_logging import log_security_event
+from ..logs_monitoring.security_event_logger import log_security_event
 from ..services.users import user_service
 
 

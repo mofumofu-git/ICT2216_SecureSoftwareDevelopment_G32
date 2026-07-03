@@ -7,7 +7,7 @@ from pathlib import Path
 
 from flask import g, request, session
 
-from .security_logging import (
+from .security_event_logger import (
     SecurityJsonFormatter,
     next_log_id,
     normalize_log_name,

@@ -9,7 +9,7 @@ from flask import abort, redirect, render_template, request, session, url_for
 from markupsafe import Markup
 
 from .auth.session import SESSION_LAST_ACTIVITY_KEY, validate_authenticated_session
-from .security_logging import log_security_event
+from .logs_monitoring.security_event_logger import log_security_event
 
 
 CSRF_SESSION_KEY = "csrf_token"

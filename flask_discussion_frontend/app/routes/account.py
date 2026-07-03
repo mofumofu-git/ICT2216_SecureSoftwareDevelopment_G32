@@ -5,7 +5,7 @@ from flask import render_template, request, session
 from . import main_bp
 from ..auth import current_user, login_required
 from ..auth.services import auth_service
-from ..security_logging import log_security_event
+from ..logs_monitoring.security_event_logger import log_security_event
 from ..services.account import account_service
 from ..services.history import history_service
 

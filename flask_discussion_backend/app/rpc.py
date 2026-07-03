@@ -16,7 +16,7 @@ from .services.modules import module_service
 from .services.reports import report_service
 from .services.threads import thread_service
 from .services.topics import topic_service
-from .security_logging import log_security_event
+from .logs_monitoring.security_event_logger import log_security_event
 
 rpc_bp = Blueprint("rpc", __name__)
 

@@ -1,10 +1,10 @@
 from flask import Flask
 
-from .activity_logging import configure_activity_logging
+from .logs_monitoring.activity_audit_logger import configure_activity_logging
 from .auth import auth_bp, current_admin
 from .routes import main_bp
 from .security_controls import register_security_controls
-from .security_logging import configure_security_logging
+from .logs_monitoring.security_event_logger import configure_security_logging
 
 
 def create_app():

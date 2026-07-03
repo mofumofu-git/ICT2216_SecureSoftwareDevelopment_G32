@@ -1,9 +1,9 @@
 from flask import abort, redirect, render_template, url_for
 
 from . import main_bp
-from ..activity_logging import set_activity_identifiers
+from ..logs_monitoring.activity_audit_logger import set_activity_identifiers
 from ..auth import current_user, login_required
-from ..security_logging import log_security_event
+from ..logs_monitoring.security_event_logger import log_security_event
 from ..services.reports import report_service
 
 
