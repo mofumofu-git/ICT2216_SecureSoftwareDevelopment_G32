@@ -334,3 +334,52 @@ def test_rate_limiter_expires_old_attempts_and_clear_removes_key(project):
         limiter.record("login")
         limiter.clear("login")
         assert limiter.is_limited("login", limit=1, window_seconds=60) is False
+
+
+def test_database_module_wrappers_and_connection_configuration(monkeypatch):
+    with project_imports("flask_admin_backend"):
+        from app import db as db_module
+
+        monkeypatch.setenv("DB_PORT", "3307")
+        connect = Mock(return_value="connection")
+        with patch.object(db_module.pymysql, "connect", connect):
+            assert db_module.DatabaseHelper()._connect("custom") == "connection"
+        assert connect.call_args.kwargs["port"] == 3307
+        assert connect.call_args.kwargs["database"] == "custom"
+
+        helper = Mock()
+        helper.get_admin_db.return_value = "admin"
+        helper.get_site_db.return_value = "site"
+        helper.fetch_one.return_value = "one"
+        helper.fetch_all.return_value = ["many"]
+        helper.execute.return_value = 9
+        with patch.object(db_module, "db_helper", helper):
+            assert db_module.get_admin_db() == "admin"
+            assert db_module.get_site_db() == "site"
+            assert db_module.fetch_one("db", "sql", (1,)) == "one"
+            assert db_module.fetch_all("db", "sql") == ["many"]
+            assert db_module.execute("db", "sql") == 9
+            db_module.close_db("error")
+        helper.close_db.assert_called_once_with("error")
+
+    with project_imports("flask_discussion_backend"):
+        from app import db as db_module
+
+        monkeypatch.setenv("DB_PORT", "3308")
+        connect = Mock(return_value="connection")
+        with patch.object(db_module.pymysql, "connect", connect):
+            assert db_module.DatabaseHelper()._connect() == "connection"
+        assert connect.call_args.kwargs["port"] == 3308
+
+        helper = Mock()
+        helper.get_db.return_value = "db"
+        helper.fetch_one.return_value = "one"
+        helper.fetch_all.return_value = ["many"]
+        helper.execute.return_value = 10
+        with patch.object(db_module, "db_helper", helper):
+            assert db_module.get_db() == "db"
+            assert db_module.fetch_one("sql", (1,)) == "one"
+            assert db_module.fetch_all("sql") == ["many"]
+            assert db_module.execute("sql") == 10
+            db_module.close_db("error")
+        helper.close_db.assert_called_once_with("error")

@@ -30,3 +30,17 @@ except ModuleNotFoundError:
     pymysql_stub.connect = unexpected_connect
     sys.modules["pymysql"] = pymysql_stub
     sys.modules["pymysql.cursors"] = cursors_stub
+
+
+try:
+    import fcntl  # noqa: F401
+except ModuleNotFoundError:
+    # The deployed containers provide fcntl.  The documented Windows test
+    # runner does not, and these unit tests do not exercise cross-process file
+    # locking, so a no-op shim keeps imports portable without changing runtime
+    # application code.
+    fcntl_stub = ModuleType("fcntl")
+    fcntl_stub.LOCK_EX = 2
+    fcntl_stub.LOCK_UN = 8
+    fcntl_stub.flock = lambda *args, **kwargs: None
+    sys.modules["fcntl"] = fcntl_stub
