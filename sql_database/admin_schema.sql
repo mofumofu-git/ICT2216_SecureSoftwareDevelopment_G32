@@ -6,6 +6,7 @@ CREATE DATABASE IF NOT EXISTS `admin`;
 USE `admin`;
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS `admin_login_otps`;
 DROP TABLE IF EXISTS `admins`;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -21,4 +22,22 @@ CREATE TABLE `admins` (
 
     UNIQUE KEY `admins_email_unique` (`admin_email`),
     UNIQUE KEY `admins_name_unique` (`admin_name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `admin_login_otps` (
+    `challenge_id`    VARCHAR(64) NOT NULL,
+    `admin_id`        INT UNSIGNED NOT NULL,
+    `otp_hmac`        CHAR(64) NOT NULL,
+    `expires_at`      DATETIME NOT NULL,
+    `failed_attempts` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `used_at`         DATETIME NULL,
+    `created_at`      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (`challenge_id`),
+    KEY `admin_login_otps_admin_idx` (`admin_id`),
+
+    CONSTRAINT `fk_admin_login_otps_admin`
+        FOREIGN KEY (`admin_id`) REFERENCES `admins` (`admin_id`)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

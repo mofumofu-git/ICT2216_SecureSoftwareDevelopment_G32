@@ -118,27 +118,67 @@ def fake_admin(admin_id=1):
 
 
 def login_discussion_client(client, user=None):
+    user = user or fake_discussion_user()
+    auth_service = sys.modules["app.auth.routes"].auth_service
     login_page = client.get("/login", base_url=HTTPS_BASE)
     token = extract_csrf_token(login_page)
-    auth_service = sys.modules["app.auth.routes"].auth_service
-    user = user or fake_discussion_user()
-    with patch.object(auth_service, "authenticate_user", return_value=user, create=True):
-        return client.post(
+    with patch.object(
+        auth_service,
+        "begin_login",
+        return_value={"account_id": user["user_id"], "challenge_id": "test-challenge"},
+        create=True,
+    ):
+        first_factor = client.post(
             "/login",
             data={"email": user["user_email"], "password": "password123", "csrf_token": token},
+            base_url=HTTPS_BASE,
+        )
+    if first_factor.status_code != 302:
+        return first_factor
+    otp_page = client.get("/verify-otp", base_url=HTTPS_BASE)
+    token = extract_csrf_token(otp_page)
+    with patch.object(
+        auth_service,
+        "verify_login_otp",
+        return_value={"status": "valid", "account": user},
+        create=True,
+    ):
+        return client.post(
+            "/verify-otp",
+            data={"otp": "123456", "csrf_token": token},
             base_url=HTTPS_BASE,
         )
 
 
 def login_admin_client(client, admin=None):
+    admin = admin or fake_admin()
+    auth_service = sys.modules["app.auth.routes"].auth_service
     login_page = client.get("/login", base_url=HTTPS_BASE)
     token = extract_csrf_token(login_page)
-    auth_service = sys.modules["app.auth.routes"].auth_service
-    admin = admin or fake_admin()
-    with patch.object(auth_service, "authenticate_admin", return_value=admin, create=True):
-        return client.post(
+    with patch.object(
+        auth_service,
+        "begin_login",
+        return_value={"account_id": admin.admin_id, "challenge_id": "test-challenge"},
+        create=True,
+    ):
+        first_factor = client.post(
             "/login",
             data={"email": admin.admin_email, "password": "password123", "csrf_token": token},
+            base_url=HTTPS_BASE,
+        )
+    if first_factor.status_code != 302:
+        return first_factor
+    otp_page = client.get("/verify-otp", base_url=HTTPS_BASE)
+    token = extract_csrf_token(otp_page)
+    with patch.object(
+        auth_service,
+        "verify_login_otp",
+        return_value={"status": "valid", "account": admin},
+        create=True,
+    ):
+        return client.post(
+            "/verify-otp",
+            data={"otp": "123456", "csrf_token": token},
             base_url=HTTPS_BASE,
         )
 
@@ -187,7 +227,7 @@ class FlaskAppSmokeTests(unittest.TestCase):
         self.assertIn("Page not found", not_found.get_data(as_text=True))
 
         auth_service = sys.modules["app.auth.routes"].auth_service
-        with patch.object(auth_service, "authenticate_user", side_effect=ValueError("Invalid email or password.")):
+        with patch.object(auth_service, "begin_login", side_effect=ValueError("Invalid email or password.")):
             for _ in range(5):
                 response = client.post(
                     "/login",
@@ -227,6 +267,26 @@ class FlaskAppSmokeTests(unittest.TestCase):
         self.assertNotIn("Local development reset link", body)
         self.assertNotIn("/reset-password/", body)
 
+    def test_discussion_forgot_password_does_not_render_reset_link(self) -> None:
+        flask_app = load_flask_app("flask_discussion_frontend")
+        client = flask_app.test_client()
+
+        forgot_page = client.get("/forgot-password")
+        token = extract_csrf_token(forgot_page)
+
+        auth_service = sys.modules["app.auth.routes"].auth_service
+        with patch.object(auth_service, "create_password_reset", return_value=True):
+            response = client.post(
+                "/forgot-password",
+                data={"email": "student-reset@example.com", "csrf_token": token},
+            )
+
+        body = response.get_data(as_text=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("If that email is registered, a reset link has been sent.", body)
+        self.assertNotIn("Local development reset link", body)
+        self.assertNotIn("/reset-password/", body)
+
     def test_discussion_session_cookie_login_logout_and_replay_controls(self) -> None:
         flask_app = load_flask_app("flask_discussion_frontend")
         session_module = sys.modules["app.auth.session"]
@@ -238,17 +298,10 @@ class FlaskAppSmokeTests(unittest.TestCase):
         self.assertIn("SameSite=Strict", cookie)
         self.assertIn("Secure", cookie)
 
-        token = extract_csrf_token(login_page)
         user = fake_discussion_user(user_id=11, is_moderator=1)
-        auth_service = sys.modules["app.auth.routes"].auth_service
         with client.session_transaction(base_url=HTTPS_BASE) as session:
             session["attacker_controlled"] = "preserve-me"
-        with patch.object(auth_service, "authenticate_user", return_value=user, create=True):
-            response = client.post(
-                "/login",
-                data={"email": user["user_email"], "password": "password123", "csrf_token": token},
-                base_url=HTTPS_BASE,
-            )
+        response = login_discussion_client(client, user)
 
         self.assertEqual(response.status_code, 302)
         with client.session_transaction(base_url=HTTPS_BASE) as session:
@@ -333,7 +386,7 @@ class FlaskAppSmokeTests(unittest.TestCase):
         self.assertIn("Page not found", not_found.get_data(as_text=True))
 
         auth_service = sys.modules["app.auth.routes"].auth_service
-        with patch.object(auth_service, "authenticate_admin", side_effect=ValueError("Invalid email or password.")):
+        with patch.object(auth_service, "begin_login", side_effect=ValueError("Invalid email or password.")):
             for _ in range(5):
                 response = client.post(
                     "/login",

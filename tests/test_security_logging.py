@@ -348,8 +348,8 @@ class SecurityLoggingTests(unittest.TestCase):
 
     def test_frontends_log_authentication_and_csrf_events_without_credentials(self):
         cases = (
-            ("flask_discussion_frontend", "authenticate_user"),
-            ("flask_admin_frontend", "authenticate_admin"),
+            ("flask_discussion_frontend", "begin_login"),
+            ("flask_admin_frontend", "begin_login"),
         )
         for project_dir, method_name in cases:
             with self.subTest(project_dir=project_dir), project_imports(project_dir):

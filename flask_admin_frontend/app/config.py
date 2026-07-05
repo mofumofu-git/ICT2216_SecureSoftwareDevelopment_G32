@@ -16,7 +16,7 @@ def _secret_key():
 class Config:
     SECRET_KEY = _secret_key()
     BACKEND_URL = os.environ.get("BACKEND_URL", "http://admin_backend:8000")
-    INTERNAL_TOKEN = os.environ.get("INTERNAL_TOKEN", "dev-internal-token-change-me")
+    INTERNAL_TOKEN = os.environ.get("INTERNAL_TOKEN", "")
     SESSION_COOKIE_NAME = "ADMIN_SESSID"
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Strict"

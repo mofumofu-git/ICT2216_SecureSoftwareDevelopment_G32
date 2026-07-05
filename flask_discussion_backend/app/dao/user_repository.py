@@ -1,8 +1,13 @@
+import hmac
+from datetime import datetime
+
 from ..db import db_helper
 from ..models import ContributionSummary, PasswordResetToken, User, UserSessionStatus
 
 
 class UserRepository:
+    MAX_OTP_ATTEMPTS = 3
+
     def find_by_email(self, email):
         row = db_helper.fetch_one(
             """
@@ -115,6 +120,91 @@ class UserRepository:
             VALUES (%s, %s, %s)
             """,
             (user_id, token_hash, expires_at),
+        )
+
+    def create_login_otp(self, user_id, challenge_id, otp_hmac, expires_at):
+        db = db_helper.get_db()
+        try:
+            with db.cursor() as cursor:
+                cursor.execute(
+                    "SELECT user_id FROM users WHERE user_id = %s FOR UPDATE",
+                    (user_id,),
+                )
+                cursor.execute(
+                    "UPDATE user_login_otps SET used_at = NOW() "
+                    "WHERE user_id = %s AND used_at IS NULL",
+                    (user_id,),
+                )
+                cursor.execute(
+                    "INSERT INTO user_login_otps "
+                    "(challenge_id, user_id, otp_hmac, expires_at) "
+                    "VALUES (%s, %s, %s, %s)",
+                    (challenge_id, user_id, otp_hmac, expires_at),
+                )
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        return challenge_id
+
+    def consume_login_otp(self, challenge_id, user_id, candidate_hmac):
+        db = db_helper.get_db()
+        try:
+            with db.cursor() as cursor:
+                cursor.execute(
+                    "SELECT otp_hmac, expires_at, failed_attempts, used_at "
+                    "FROM user_login_otps "
+                    "WHERE challenge_id = %s AND user_id = %s FOR UPDATE",
+                    (challenge_id, user_id),
+                )
+                row = cursor.fetchone()
+                if row is None:
+                    db.rollback()
+                    return "invalid"
+                if row["used_at"] is not None:
+                    db.rollback()
+                    return "used"
+                if row["expires_at"] <= datetime.now():
+                    cursor.execute(
+                        "UPDATE user_login_otps SET used_at = NOW() "
+                        "WHERE challenge_id = %s",
+                        (challenge_id,),
+                    )
+                    db.commit()
+                    return "expired"
+                if int(row["failed_attempts"]) >= self.MAX_OTP_ATTEMPTS:
+                    db.rollback()
+                    return "attempts_exceeded"
+                if not hmac.compare_digest(row["otp_hmac"], candidate_hmac):
+                    attempts = int(row["failed_attempts"]) + 1
+                    cursor.execute(
+                        "UPDATE user_login_otps SET failed_attempts = %s, "
+                        "used_at = CASE WHEN %s >= %s THEN NOW() ELSE used_at END "
+                        "WHERE challenge_id = %s",
+                        (attempts, attempts, self.MAX_OTP_ATTEMPTS, challenge_id),
+                    )
+                    db.commit()
+                    return (
+                        "attempts_exceeded"
+                        if attempts >= self.MAX_OTP_ATTEMPTS
+                        else "incorrect"
+                    )
+                cursor.execute(
+                    "UPDATE user_login_otps SET used_at = NOW() "
+                    "WHERE challenge_id = %s AND used_at IS NULL",
+                    (challenge_id,),
+                )
+            db.commit()
+            return "valid"
+        except Exception:
+            db.rollback()
+            raise
+
+    def invalidate_login_otp(self, challenge_id, user_id):
+        return db_helper.execute(
+            "UPDATE user_login_otps SET used_at = NOW() "
+            "WHERE challenge_id = %s AND user_id = %s AND used_at IS NULL",
+            (challenge_id, user_id),
         )
 
     def find_valid_password_reset_token(self, token_hash):

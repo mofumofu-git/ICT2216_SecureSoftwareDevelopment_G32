@@ -201,6 +201,8 @@ def test_discussion_auth_service_creation_invalid_status_and_smtp_failures(monke
             service.reset_password("token", "NewPassword1!", "NewPassword1!")
 
         monkeypatch.setenv("SMTP_HOST", "smtp.example.com")
+        monkeypatch.setenv("SMTP_FROM", "sender@example.invalid")
+        monkeypatch.setenv("SMTP_TLS", "true")
         monkeypatch.setenv("SMTP_PORT", "invalid")
         with pytest.raises(ValueError, match="SMTP_PORT must be a number"):
             service._send_reset_email("user@example.com", "https://example.com/reset")

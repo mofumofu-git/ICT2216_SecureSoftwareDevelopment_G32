@@ -20,7 +20,7 @@ services:
       SESSION_COOKIE_SECURE: "false"
       SESSION_IDLE_TIMEOUT_SECONDS: "1800"
       BACKEND_URL: "http://10.10.1.20:8000"
-      INTERNAL_TOKEN: "dev-internal-token-change-me"
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:-}"
       SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
       ACTIVITY_LOG_PATH: "/var/log/security/activity.jsonl"
       SEED_MODERATION_LOGS: "true"
@@ -47,20 +47,21 @@ services:
       context: ./flask_discussion_backend
       dockerfile: Dockerfile
     environment:
-      FLASK_SECRET_KEY: "dev-change-me"
-      INTERNAL_TOKEN: "dev-internal-token-change-me"
+      FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:-}"
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:-}"
       DB_HOST: "10.10.3.30"
       DB_PORT: "3306"
       DB_NAME: website
       DB_USER: root
       DB_PASS: ""
       SMTP_HOST: "${SMTP_HOST:-}"
-      SMTP_PORT: "${SMTP_PORT:-587}"
-      SMTP_FROM: "${SMTP_FROM:-no-reply@coursediscuss.local}"
-      SMTP_FROM_NAME: "${SMTP_FROM_NAME:-CourseDiscuss Admin}"
+      SMTP_PORT: "${SMTP_PORT:-}"
+      SMTP_FROM: "${SMTP_FROM:-}"
+      SMTP_FROM_NAME: "${SMTP_FROM_NAME:-}"
       SMTP_USER: "${SMTP_USER:-}"
       SMTP_PASS: "${SMTP_PASS:-}"
-      SMTP_TLS: "${SMTP_TLS:-1}"
+      SMTP_TLS: "${SMTP_TLS:-}"
+      OTP_PEPPER: "${OTP_PEPPER:-}"
       SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
       SEED_SECURITY_ALERT_RULES: "service_authentication"
     volumes:
@@ -90,7 +91,7 @@ services:
       SESSION_COOKIE_SECURE: "false"
       SESSION_IDLE_TIMEOUT_SECONDS: "1800"
       BACKEND_URL: "http://10.10.2.20:8000"
-      INTERNAL_TOKEN: "dev-internal-token-change-me"
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:-}"
       SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
       SEED_SECURITY_ALERT_RULES: "session_validation,application_error"
       ACTIVITY_LOG_PATH: "/var/log/security/activity.jsonl"
@@ -118,14 +119,22 @@ services:
       context: ./flask_admin_backend
       dockerfile: Dockerfile
     environment:
-      FLASK_SECRET_KEY: "admin-dev-change-me"
-      INTERNAL_TOKEN: "dev-internal-token-change-me"
+      FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:-}"
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:-}"
       DB_HOST: "10.10.4.30"
       DB_PORT: "3306"
       ADMIN_DB_NAME: admin
       SITE_DB_NAME: website
       DB_USER: root
       DB_PASS: ""
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-}"
+      SMTP_FROM: "${SMTP_FROM:-}"
+      SMTP_FROM_NAME: "${SMTP_FROM_NAME:-}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASS: "${SMTP_PASS:-}"
+      SMTP_TLS: "${SMTP_TLS:-}"
+      OTP_PEPPER: "${OTP_PEPPER:-}"
       SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
     volumes:
       - ./flask_admin_backend:/app
@@ -138,6 +147,7 @@ services:
         ipv4_address: 10.10.2.20
       admin_data:
         ipv4_address: 10.10.4.20
+      mail_egress:
     restart: unless-stopped
     logging: *default-logging
 
@@ -202,8 +212,8 @@ networks:
       config:
         - subnet: 10.10.4.0/24
 
-  # Outbound-only use case for the discussion backend to reach the SMTP server.
-  # No backend ports are published, so this does not expose the Flask backend.
+  # Outbound-only use case for both backends to reach the SMTP server.
+  # No backend ports are published, so this does not expose either Flask backend.
   mail_egress:
     driver: bridge
 

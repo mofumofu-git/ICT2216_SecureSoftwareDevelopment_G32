@@ -22,6 +22,7 @@ DROP TABLE IF EXISTS `comment_likes`;
 DROP TABLE IF EXISTS `thread_likes`;
 DROP TABLE IF EXISTS `comments`;
 DROP TABLE IF EXISTS `password_reset_tokens`;
+DROP TABLE IF EXISTS `user_login_otps`;
 DROP TABLE IF EXISTS `user_module`;
 DROP TABLE IF EXISTS `module_program`;
 DROP TABLE IF EXISTS `module_moderator`;
@@ -57,6 +58,27 @@ CREATE TABLE `users` (
     PRIMARY KEY (`user_id`),
 
     UNIQUE KEY `users_email_unique` (`user_email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- -------------------------------------------------------------
+-- user_login_otps
+-- -------------------------------------------------------------
+CREATE TABLE `user_login_otps` (
+    `challenge_id`   VARCHAR(64) NOT NULL,
+    `user_id`        INT UNSIGNED NOT NULL,
+    `otp_hmac`       CHAR(64) NOT NULL,
+    `expires_at`     DATETIME NOT NULL,
+    `failed_attempts` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    `used_at`        DATETIME NULL,
+    `created_at`     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    PRIMARY KEY (`challenge_id`),
+    KEY `user_login_otps_user_idx` (`user_id`),
+
+    CONSTRAINT `fk_user_login_otps_user`
+        FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- -------------------------------------------------------------

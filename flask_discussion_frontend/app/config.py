@@ -16,7 +16,7 @@ def _secret_key():
 class Config:
     SECRET_KEY = _secret_key()
     BACKEND_URL = os.getenv("BACKEND_URL", "http://discussion_backend:8000")
-    INTERNAL_TOKEN = os.getenv("INTERNAL_TOKEN", "dev-internal-token-change-me")
+    INTERNAL_TOKEN = os.getenv("INTERNAL_TOKEN", "")
     SESSION_COOKIE_NAME = "DISCUSSION_SESSID"
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Strict"

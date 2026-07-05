@@ -1,4 +1,7 @@
 # ICT2216_SecureSoftwareDevelopment_G32
+
+By team 32 
+
 # Docker start:
 docker compose build
 docker compose up
@@ -6,13 +9,13 @@ docker compose up
 # Security logs
 
 Each Flask service writes rotating JSON Lines security logs to its own named
-Docker volume at `/var/log/security/security.jsonl`. 
+Docker volume at `/var/log/security/security.jsonl`.
 
 The admin and discussion frontends write authenticated state-changing
 actions to `/var/log/security/activity.jsonl`. These audit records contain
 actor IDs, action names, target identifiers, HTTP outcomes, and timestamps.
 
-Use `(service, log_id)` to identify a record in the combined viewer. 
+Use `(service, log_id)` to identify a record in the combined viewer.
 
 Administrators can view the combined real-time feed at:
 
@@ -20,7 +23,7 @@ Administrators can view the combined real-time feed at:
 http://localhost:5001/security-logs
 ```
 
-The Security Logs, Activity Logs, and filtered Moderation Logs tabs require a valid administrator session. 
+The Security Logs, Activity Logs, and filtered Moderation Logs tabs require a valid administrator session.
 
 Each service performs server-side security-event correlation even when the log
 viewer is closed. Correlation emits `security_alert_triggered` records for:
@@ -32,20 +35,43 @@ viewer is closed. Correlation emits `security_alert_triggered` records for:
 - password-reset rate limiting or invalid internal-service authentication; and
 - five application errors from one service within 5 minutes.
 
-# Password reset email:
-The discussion backend sends password reset links with Python's built-in
-`smtplib` and `email.message` libraries. Configure these environment variables
-before running Docker:
+# Password reset and MFA email
+
+Both authentication portals use password-first, six-digit email OTP MFA. The
+discussion backend also sends password-reset links. All mail uses Python's
+built-in `smtplib` and `email.message` libraries and the same environment-only
+SMTP sender configuration. OTP recipients are never configured in `.env`:
+discussion recipients come from `website.users.user_email`, and administrator
+recipients come from `admin.admins.admin_email`.
+
+Configure these environment variables before running Docker:
 
 ```
-SMTP_HOST=smtp.example.com
+# To generate FLASK_SECRET_KEY
+# python -c "import secrets; print(secrets.token_urlsafe(64))"
+FLASK_SECRET_KEY=replace-with-a-random-flask-secret
+
+# To generate INTERNAL_TOKEN
+# python -c "import secrets; print(secrets.token_urlsafe(48))"
+INTERNAL_TOKEN=replace-with-a-random-internal-service-token
+
+# To generate pepper 
+# python -c "import secrets; print(secrets.token_hex(32))" 
+OTP_PEPPER=replace-with-a-random-otp-hmac-pepper
+
+SMTP_HOST=smtp.example.invalid
 SMTP_PORT=587
-SMTP_FROM=no-reply@example.com
-SMTP_FROM_NAME=CourseDiscuss Admin
-SMTP_USER=mailer@example.com
-SMTP_PASS=your-smtp-password
 SMTP_TLS=1
+SMTP_FROM=sender@example.invalid
+SMTP_FROM_NAME=CourseDiscuss
+SMTP_USER=replace-with-the-smtp-account
+SMTP_PASS=replace-with-the-smtp-password
 ```
+
+The discussion backend uses the same SMTP sender for password-reset links.
+Existing databases must be migrated to include `website.user_login_otps` and
+`admin.admin_login_otps`; disposable local databases can use the full reset
+procedure below.
 
 # Docker Full Reset: Rebuilding mysql database data after modifying it on dev
 docker compose down

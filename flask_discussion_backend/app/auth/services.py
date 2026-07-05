@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import logging
 import os
 import secrets
@@ -55,6 +56,71 @@ class AuthService:
             "account_status": user.get("account_status", "active"),
         }
 
+    def begin_login(self, email, password):
+        user = self.authenticate_user(email, password)
+        challenge_id = self._issue_login_otp(user)
+        return {"account_id": int(user["user_id"]), "challenge_id": challenge_id}
+
+    def resend_login_otp(self, account_id):
+        user = self.user_repository.find_account_by_id(account_id)
+        if user is None or user.get("account_status") != "active":
+            raise ValueError("Verification challenge is no longer valid.")
+        challenge_id = self._issue_login_otp(user)
+        return {"account_id": int(user["user_id"]), "challenge_id": challenge_id}
+
+    def verify_login_otp(self, account_id, challenge_id, otp):
+        candidate_hmac = self._otp_hmac(otp if isinstance(otp, str) else "")
+        status = self.user_repository.consume_login_otp(challenge_id, account_id, candidate_hmac)
+        if status != "valid":
+            return {"status": status}
+        user = self.user_repository.find_account_by_id(account_id)
+        if user is None or user.get("account_status") != "active":
+            return {"status": "invalid"}
+        return {
+            "status": "valid",
+            "account": {
+                "user_id": int(user["user_id"]),
+                "user_email": user["user_email"],
+                "user_name": user["user_name"],
+                "is_moderator": bool(user.get("is_moderator", False)),
+                "points_count": int(user.get("points_count", 0)),
+                "account_status": user.get("account_status", "active"),
+            },
+        }
+
+    def invalidate_login_otp(self, challenge_id, account_id):
+        self.user_repository.invalidate_login_otp(challenge_id, account_id)
+
+    def _issue_login_otp(self, user):
+        otp = f"{secrets.randbelow(1_000_000):06d}"
+        challenge_id = secrets.token_urlsafe(32)
+        expires_at = datetime.now() + timedelta(minutes=3)
+        account_id = int(user["user_id"])
+        self.user_repository.create_login_otp(
+            account_id, challenge_id, self._otp_hmac(otp), expires_at
+        )
+        try:
+            self._send_otp_email(user["user_email"], otp)
+        except (OSError, smtplib.SMTPException, ValueError) as exc:
+            self.user_repository.invalidate_login_otp(challenge_id, account_id)
+            raise ValueError("Unable to send verification code. Please try again.") from exc
+        return challenge_id
+
+    def _otp_hmac(self, otp):
+        pepper = os.environ.get("OTP_PEPPER", "")
+        if not pepper:
+            raise ValueError("Email verification is not configured.")
+        return hmac.new(
+            pepper.encode("utf-8"), otp.encode("utf-8"), hashlib.sha256
+        ).hexdigest()
+
+    def _send_otp_email(self, recipient, otp):
+        self._send_email(
+            recipient,
+            "CourseDiscuss verification code",
+            f"Your CourseDiscuss verification code is {otp}. It expires in 3 minutes.",
+        )
+
     def create_password_reset(self, email, base_url):
         self._validate_email_settings()
 
@@ -107,19 +173,13 @@ class AuthService:
         return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
     def _validate_email_settings(self):
-        if not os.environ.get("SMTP_HOST", "").strip():
-            raise ValueError("Password reset email is not configured.")
+        try:
+            self._smtp_settings()
+        except ValueError as exc:
+            raise ValueError("Password reset email is not configured.") from exc
 
     def _send_reset_email(self, recipient, reset_url):
-        host = os.environ.get("SMTP_HOST", "").strip()
-        sender = os.environ.get("SMTP_FROM", "no-reply@coursediscuss.local").strip()
-        sender_name = os.environ.get("SMTP_FROM_NAME", "CourseDiscuss Admin").strip()
-
-        message = EmailMessage()
-        message["Subject"] = "CourseDiscuss password reset"
-        message["From"] = formataddr((sender_name, sender)) if sender_name else sender
-        message["To"] = recipient
-        message.set_content(
+        body = (
             "We received a request to reset your CourseDiscuss password.\n\n"
             f"Reset your password here: {reset_url}\n\n"
             "This link expires 1 hour after this email was sent. Opening or refreshing the link "
@@ -127,23 +187,55 @@ class AuthService:
             "cannot be used again.\n\n"
             "If you did not request this, you can ignore this email.\n"
         )
-
         try:
-            port = int(os.environ.get("SMTP_PORT", "587"))
-        except ValueError as exc:
-            raise ValueError("SMTP_PORT must be a number.") from exc
+            self._send_email(recipient, "CourseDiscuss password reset", body)
+        except (OSError, smtplib.SMTPException) as exc:
+            logger.exception("Failed to send password reset email")
+            raise ValueError("Unable to send reset email right now. Please try again later.") from exc
+
+    def _smtp_settings(self):
+        host = os.environ.get("SMTP_HOST", "").strip()
+        sender = os.environ.get("SMTP_FROM", "").strip()
+        sender_name = os.environ.get("SMTP_FROM_NAME", "").strip()
         username = os.environ.get("SMTP_USER", "")
         password = os.environ.get("SMTP_PASS", "")
+        tls_value = os.environ.get("SMTP_TLS", "").strip().lower()
         try:
-            with smtplib.SMTP(host, port, timeout=10) as smtp:
-                if os.environ.get("SMTP_TLS", "0") == "1":
-                    smtp.starttls(context=ssl.create_default_context())
-                if username:
-                    smtp.login(username, password)
-                smtp.send_message(message)
-        except (OSError, smtplib.SMTPException) as exc:
-            logger.exception("Failed to send password reset email to %s", recipient)
-            raise ValueError("Unable to send reset email right now. Please try again later.") from exc
+            port = int(os.environ.get("SMTP_PORT", ""))
+        except ValueError as exc:
+            raise ValueError("SMTP_PORT must be a number.") from exc
+        if not host or not sender or bool(username) != bool(password):
+            raise ValueError("SMTP sender configuration is incomplete.")
+        if tls_value not in {"1", "true", "yes", "on", "0", "false", "no", "off"}:
+            raise ValueError("SMTP_TLS must be a boolean value.")
+        return {
+            "host": host,
+            "port": port,
+            "sender": sender,
+            "sender_name": sender_name,
+            "username": username,
+            "password": password,
+            "tls": tls_value in {"1", "true", "yes", "on"},
+        }
+
+    def _send_email(self, recipient, subject, body):
+        settings = self._smtp_settings()
+        message = EmailMessage()
+        message["Subject"] = subject
+        message["From"] = (
+            formataddr((settings["sender_name"], settings["sender"]))
+            if settings["sender_name"]
+            else settings["sender"]
+        )
+        message["To"] = recipient
+        message.set_content(body)
+
+        with smtplib.SMTP(settings["host"], settings["port"], timeout=10) as smtp:
+            if settings["tls"]:
+                smtp.starttls(context=ssl.create_default_context())
+            if settings["username"]:
+                smtp.login(settings["username"], settings["password"])
+            smtp.send_message(message)
 
 
 auth_service = AuthService()

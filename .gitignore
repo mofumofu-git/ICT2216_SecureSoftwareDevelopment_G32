@@ -3,4 +3,12 @@ sql_database/mysql_data/
 # Python cache files
 __pycache__/
 *.py[cod]
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Local Python virtual environment
+.venv/
 .env

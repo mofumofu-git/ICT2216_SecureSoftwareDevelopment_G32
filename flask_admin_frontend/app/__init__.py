@@ -21,7 +21,12 @@ def create_app():
         "admin_frontend",
         actor_session_key="admin_id",
     )
-    register_security_controls(app, login_endpoint="auth.login", session_key="admin_id")
+    register_security_controls(
+        app,
+        login_endpoint="auth.login",
+        session_key="admin_id",
+        authenticated_endpoint="main.dashboard",
+    )
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
 

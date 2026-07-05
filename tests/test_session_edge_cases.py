@@ -62,32 +62,32 @@ def test_session_validation_covers_invalid_replayed_fingerprint_expired_and_vali
                 session[principal_key] = "invalid"
                 session[session_module.SESSION_NONCE_KEY] = "nonce"
                 assert session_module.validate_authenticated_session(100) == "invalid"
-                assert not session
+                assert session[principal_key] == "invalid"
 
             with app.test_request_context("/", headers={"User-Agent": "test-agent"}):
                 _put_complete_session(session_module, principal_key)
                 session_module.active_session_registry.clear()
                 assert session_module.validate_authenticated_session(100) == "invalid"
-                assert not session
+                assert session[principal_key] == 7
 
             with app.test_request_context("/", headers={"User-Agent": "test-agent"}):
                 _put_complete_session(session_module, principal_key, fingerprint="wrong")
                 session_module.active_session_registry.issue(7, "nonce")
                 assert session_module.validate_authenticated_session(100) == "invalid"
-                assert not session
+                assert session[session_module.SESSION_FINGERPRINT_KEY] == "wrong"
 
             with app.test_request_context("/", headers={"User-Agent": "test-agent"}):
                 _put_complete_session(session_module, principal_key, last_activity=899)
                 session_module.active_session_registry.issue(7, "nonce")
                 assert session_module.validate_authenticated_session(100) == "expired"
-                assert not session
+                assert session[session_module.SESSION_LAST_ACTIVITY_KEY] == 899
 
             with app.test_request_context("/", headers={"User-Agent": "test-agent"}):
                 _put_complete_session(session_module, principal_key)
                 session_module.active_session_registry.issue(7, "nonce")
                 getattr(repository, lookup_name).return_value = None
                 assert session_module.validate_authenticated_session(100) == "invalid"
-                assert not session
+                assert session[principal_key] == 7
 
             with app.test_request_context("/", headers={"User-Agent": "test-agent"}):
                 _put_complete_session(session_module, principal_key)
@@ -98,7 +98,7 @@ def test_session_validation_covers_invalid_replayed_fingerprint_expired_and_vali
                 assert session.permanent is True
 
 
-def test_admin_current_identity_clears_stale_session_and_refreshes_profile():
+def test_admin_current_identity_preserves_stale_state_and_refreshes_profile():
     with project_imports("flask_admin_frontend"):
         from app.auth import session as session_module
 
@@ -110,12 +110,12 @@ def test_admin_current_identity_clears_stale_session_and_refreshes_profile():
         ):
             session["admin_email"] = "stale@example.com"
             assert session_module.current_admin() is None
-            assert not session
+            assert session["admin_email"] == "stale@example.com"
 
             session["admin_id"] = 7
             repository.find_by_id.return_value = None
             assert session_module.current_admin() is None
-            assert not session
+            assert session["admin_id"] == 7
 
             session["admin_id"] = 7
             repository.find_by_id.return_value = SimpleNamespace(
@@ -130,7 +130,7 @@ def test_admin_current_identity_clears_stale_session_and_refreshes_profile():
             assert session["admin_name"] == "New Name"
 
 
-def test_discussion_current_identity_rejects_disabled_user_and_refreshes_role_and_points():
+def test_discussion_current_identity_preserves_stale_state_and_refreshes_role_and_points():
     with project_imports("flask_discussion_frontend"):
         from app.auth import session as session_module
 
@@ -142,7 +142,7 @@ def test_discussion_current_identity_rejects_disabled_user_and_refreshes_role_an
         ):
             session["email"] = "stale@example.com"
             assert session_module.current_user() is None
-            assert not session
+            assert session["email"] == "stale@example.com"
 
             session["user_id"] = 7
             repository.find_session_status_by_id.return_value = {
@@ -150,7 +150,7 @@ def test_discussion_current_identity_rejects_disabled_user_and_refreshes_role_an
                 "points_count": 0,
             }
             assert session_module.current_user() is None
-            assert not session
+            assert session["user_id"] == 7
 
             session.update(
                 user_id=7,
