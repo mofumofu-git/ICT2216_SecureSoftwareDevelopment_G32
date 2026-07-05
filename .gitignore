@@ -1,10 +1,13 @@
 sql_database/mysql_data/
-/env
-.venv/
 
 # Python cache files
 __pycache__/
 *.py[cod]
+
+# Local secrets
 .env
 .env.*
 !.env.example
+
+# Local Python virtual environment
+.venv/
