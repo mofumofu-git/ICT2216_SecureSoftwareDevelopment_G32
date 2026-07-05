@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from flask import Blueprint, abort, current_app, jsonify, request
 
+from .security_utils.data_protection import DataProtectionError
 from .auth.services import auth_service
 from .dao.admin_repository import AdminRepository
 from .services.account import account_service
@@ -108,6 +109,25 @@ def rpc():
         result = method(*args, **kwargs)
     except ValueError as exc:
         return jsonify({"ok": False, "error": {"type": "ValueError", "message": str(exc)}})
+    except DataProtectionError:
+        current_app.logger.exception("Protected administrator data is unavailable")
+        log_security_event(
+            "data_protection_failure",
+            outcome="error",
+            level=logging.ERROR,
+            target=target_name,
+            method=method_name,
+            reason="protected_data_unavailable",
+        )
+        return jsonify(
+            {
+                "ok": False,
+                "error": {
+                    "type": "ServiceUnavailable",
+                    "message": "Protected data is temporarily unavailable.",
+                },
+            }
+        ), 503
     except Exception:
         current_app.logger.exception("Unhandled admin backend RPC error")
         log_security_event(

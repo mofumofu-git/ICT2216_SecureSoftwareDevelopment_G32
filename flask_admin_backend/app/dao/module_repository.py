@@ -46,7 +46,7 @@ class ModuleRepository:
             ORDER BY u.user_name
             """,
         )
-        return [
+        assignments = [
             ModuleAssignment(
                 module_id=int(row["module_id"]),
                 user_id=int(row["user_id"]),
@@ -54,6 +54,7 @@ class ModuleRepository:
             )
             for row in rows
         ]
+        return sorted(assignments, key=lambda assignment: assignment.user_name.casefold())
 
     def find_access_assignments(self):
         rows = db_helper.fetch_all(
@@ -65,7 +66,7 @@ class ModuleRepository:
             ORDER BY u.user_name
             """,
         )
-        return [
+        assignments = [
             ModuleAssignment(
                 module_id=int(row["module_id"]),
                 user_id=int(row["user_id"]),
@@ -73,6 +74,7 @@ class ModuleRepository:
             )
             for row in rows
         ]
+        return sorted(assignments, key=lambda assignment: assignment.user_name.casefold())
 
     def find_program_assignments(self):
         rows = db_helper.fetch_all(
@@ -89,16 +91,16 @@ class ModuleRepository:
         rows = db_helper.fetch_all(
             db_helper.get_site_db(),
             """
-            SELECT enrolled_program AS program_name
+            SELECT enrolled_program AS program_name, 1 AS _protected_program_name
             FROM users
             WHERE enrolled_program IS NOT NULL AND enrolled_program <> ''
             UNION
-            SELECT program_name
+            SELECT program_name, 0 AS _protected_program_name
             FROM module_program
             ORDER BY program_name
             """,
         )
-        return [row["program_name"] for row in rows]
+        return sorted({row["program_name"] for row in rows}, key=str.casefold)
 
     def replace_programs(self, module_id: int, program_names: list[str]):
         db = db_helper.get_site_db()

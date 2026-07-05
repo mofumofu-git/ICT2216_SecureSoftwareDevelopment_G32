@@ -3,8 +3,45 @@
 By team 32 
 
 # Docker start:
-docker compose build
-docker compose up
+
+Set non-empty `FLASK_SECRET_KEY` and `INTERNAL_TOKEN` values in the Git-ignored
+`.env` file, then start the complete stack:
+
+```powershell
+docker compose up --build -d
+```
+
+The first start creates a 256-bit data-encryption key in the persistent
+`data_encryption_keys` Docker volume and migrates legacy plaintext account data
+before either backend starts. Later starts validate and reuse the same key, so
+`docker compose build` does not invalidate encrypted records.
+
+## Data encryption at rest
+
+Sensitive account fields are encrypted in the application before they are
+written to MySQL using AES-256-GCM with a fresh nonce and field-specific
+authenticated data. Separate HKDF-derived keys are used for encryption and
+keyed blind indexes. The encrypted fields are:
+
+- user email, name, enrolled program, and cohort;
+- administrator email and name.
+
+Passwords remain one-way password hashes and are not reversibly encrypted.
+Public discussion content is not included in this PII encryption scope.
+
+The backends mount `/run/secrets/data_encryption_key` read-only. The path is a
+configuration value, not the key itself; key material stays in the Docker
+volume and is not committed to Git. Invalid keys, plaintext in protected
+columns, or tampered ciphertext fail closed. Backend failures are returned as
+controlled `503 Service Unavailable` responses without exposing cryptographic
+details.
+
+The migration is idempotent and runs as a one-shot startup dependency. It can
+safely validate already encrypted rows and will not encrypt them a second time.
+Back up the `data_encryption_keys` volume separately from the source code. If an
+already encrypted database is moved to another host, its original encryption
+key must be transferred securely as well; losing or replacing that key makes
+the protected records intentionally unrecoverable.
 
 # Security logs
 

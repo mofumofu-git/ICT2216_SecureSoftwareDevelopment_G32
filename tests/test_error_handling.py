@@ -63,6 +63,40 @@ class ErrorHandlingTests(unittest.TestCase):
                 self.assertEqual(payload["error"]["message"], "Backend request failed.")
                 self.assertNotIn("internal implementation detail", response.get_data(as_text=True))
 
+    def test_backend_rpc_sanitizes_data_protection_failures(self):
+        for project_dir in ("flask_discussion_backend", "flask_admin_backend"):
+            with self.subTest(project_dir=project_dir), project_imports(project_dir):
+                import app
+                from app import rpc as rpc_module
+                from app.security_utils.data_protection import DataProtectionError
+
+                flask_app = app.create_app()
+                flask_app.config.update(TESTING=True)
+                internal_token = secrets.token_urlsafe(32)
+                flask_app.config["INTERNAL_TOKEN"] = internal_token
+
+                def fail_safely():
+                    raise DataProtectionError("ciphertext details must remain private")
+
+                rpc_module.REGISTRY["protected_service"] = SimpleNamespace(
+                    fail_safely=fail_safely
+                )
+                response = flask_app.test_client().post(
+                    "/rpc",
+                    json={
+                        "target": "protected_service",
+                        "method": "fail_safely",
+                        "args": [],
+                        "kwargs": {},
+                    },
+                    headers={"X-Internal-Token": internal_token},
+                )
+
+                self.assertEqual(response.status_code, 503)
+                payload = response.get_json()
+                self.assertEqual(payload["error"]["type"], "ServiceUnavailable")
+                self.assertNotIn("ciphertext details", response.get_data(as_text=True))
+
     def test_frontend_rpc_network_errors_become_backend_error(self):
         for project_dir in ("flask_discussion_frontend", "flask_admin_frontend"):
             with self.subTest(project_dir=project_dir), project_imports(project_dir):
@@ -76,6 +110,32 @@ class ErrorHandlingTests(unittest.TestCase):
                             with self.assertRaisesRegex(BackendError, "Backend service unavailable"):
                                 rpc_call("service", "method", (), {})
                         log_exception.assert_called_once()
+
+    def test_frontend_data_failure_renders_safe_service_unavailable_page(self):
+        for project_dir in ("flask_discussion_frontend", "flask_admin_frontend"):
+            with self.subTest(project_dir=project_dir), project_imports(project_dir):
+                import app
+                from app.backend_client import BackendError
+
+                flask_app = app.create_app()
+                flask_app.config.update(TESTING=False)
+
+                def protected_data_failure():
+                    raise BackendError("sensitive cryptographic detail", 503)
+
+                flask_app.add_url_rule(
+                    "/_test/protected-data-failure",
+                    endpoint="protected_data_failure",
+                    view_func=protected_data_failure,
+                )
+                response = flask_app.test_client().get(
+                    "/_test/protected-data-failure"
+                )
+
+                self.assertEqual(response.status_code, 503)
+                body = response.get_data(as_text=True)
+                self.assertIn("Service temporarily unavailable", body)
+                self.assertNotIn("sensitive cryptographic detail", body)
 
 
 if __name__ == "__main__":

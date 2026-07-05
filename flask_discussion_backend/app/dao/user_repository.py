@@ -1,6 +1,7 @@
 import hmac
 from datetime import datetime
 
+from ..security_utils.data_protection import blind_index, encrypt_value
 from ..db import db_helper
 from ..models import ContributionSummary, PasswordResetToken, User, UserSessionStatus
 
@@ -14,10 +15,10 @@ class UserRepository:
             SELECT user_id, user_email, user_password_hash AS user_password,
                    user_name, is_moderator, points_count, account_status
             FROM users
-            WHERE LOWER(user_email) = LOWER(%s)
+            WHERE user_email_lookup = %s
             LIMIT 1
             """,
-            (email,),
+            (blind_index(email, "user_email"),),
         )
         return User.from_row(row)
 
@@ -25,11 +26,20 @@ class UserRepository:
         return db_helper.execute(
             """
             INSERT INTO users
-                (user_email, user_password_hash, user_name, is_moderator, points_count, enrolled_program, cohort, account_status)
+                (user_email, user_email_lookup, user_password_hash, user_name,
+                 is_moderator, points_count, enrolled_program,
+                 cohort, account_status)
             VALUES
-                (%s, %s, %s, 0, 0, %s, %s, 'active')
+                (%s, %s, %s, %s, 0, 0, %s, %s, 'active')
             """,
-            (user.user_email, user.user_password, user.user_name, user.enrolled_program, user.cohort),
+            (
+                encrypt_value(user.user_email, "user_email"),
+                blind_index(user.user_email, "user_email"),
+                user.user_password,
+                encrypt_value(user.user_name, "user_name"),
+                encrypt_value(user.enrolled_program, "user_program"),
+                encrypt_value(user.cohort, "user_cohort"),
+            ),
         )
 
     def find_account_by_id(self, user_id):
@@ -80,11 +90,19 @@ class UserRepository:
             UPDATE users
             SET user_name = %s,
                 user_email = %s,
+                user_email_lookup = %s,
                 enrolled_program = %s,
                 cohort = %s
             WHERE user_id = %s
             """,
-            (user.user_name, user.user_email, user.enrolled_program, user.cohort, user.user_id),
+            (
+                encrypt_value(user.user_name, "user_name"),
+                encrypt_value(user.user_email, "user_email"),
+                blind_index(user.user_email, "user_email"),
+                encrypt_value(user.enrolled_program, "user_program"),
+                encrypt_value(user.cohort, "user_cohort"),
+                user.user_id,
+            ),
         )
 
     def update_password(self, user: User):

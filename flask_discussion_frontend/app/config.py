@@ -1,5 +1,4 @@
 import os
-import secrets
 
 
 def _env_bool(name, default):
@@ -9,14 +8,10 @@ def _env_bool(name, default):
     return value.strip().lower() not in {"0", "false", "no", "off"}
 
 
-def _secret_key():
-    return os.getenv("FLASK_SECRET_KEY") or secrets.token_urlsafe(32)
-
-
 class Config:
-    SECRET_KEY = _secret_key()
+    SECRET_KEY = os.getenv("FLASK_SECRET_KEY")
     BACKEND_URL = os.getenv("BACKEND_URL", "http://discussion_backend:8000")
-    INTERNAL_TOKEN = os.getenv("INTERNAL_TOKEN", "")
+    INTERNAL_TOKEN = os.getenv("INTERNAL_TOKEN")
     SESSION_COOKIE_NAME = "DISCUSSION_SESSID"
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Strict"

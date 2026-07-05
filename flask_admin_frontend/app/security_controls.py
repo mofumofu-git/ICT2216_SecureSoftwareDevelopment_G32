@@ -25,6 +25,7 @@ from .auth.session import (
     pending_mfa,
     validate_authenticated_session,
 )
+from .backend_client import BackendError
 from .logs_monitoring.security_event_logger import log_security_event
 
 
@@ -197,3 +198,18 @@ def register_security_controls(app, login_endpoint, session_key, authenticated_e
             reason="unhandled_frontend_exception",
         )
         return render_template("error.html", status_code=500, title="Something went wrong"), 500
+
+    @app.errorhandler(BackendError)
+    def backend_service_error(error):
+        status_code = getattr(error, "status_code", 503)
+        log_security_event(
+            "backend_service_unavailable",
+            outcome="error",
+            level=logging.ERROR,
+            reason="protected_or_backend_data_unavailable",
+        )
+        return render_template(
+            "error.html",
+            status_code=status_code,
+            title="Service temporarily unavailable",
+        ), status_code

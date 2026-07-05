@@ -1,3 +1,4 @@
+from ..security_utils.data_protection import blind_index, encrypt_value
 from ..db import db_helper
 from ..models import User
 
@@ -13,7 +14,10 @@ class UserRepository:
             ORDER BY user_name
             """,
         )
-        return [self._to_user(row) for row in rows]
+        return sorted(
+            (self._to_user(row) for row in rows),
+            key=lambda user: user.user_name.casefold(),
+        )
 
     def find_by_role(self, is_moderator):
         rows = db_helper.fetch_all(
@@ -27,7 +31,10 @@ class UserRepository:
             """,
             (1 if is_moderator else 0,),
         )
-        return [self._to_user(row) for row in rows]
+        return sorted(
+            (self._to_user(row) for row in rows),
+            key=lambda user: user.user_name.casefold(),
+        )
 
     def find_by_id(self, user_id):
         row = db_helper.fetch_one(
@@ -53,11 +60,14 @@ class UserRepository:
             ORDER BY user_name
             """,
         )
-        return [self._to_user(row) for row in rows]
+        return sorted(
+            (self._to_user(row) for row in rows),
+            key=lambda user: user.user_name.casefold(),
+        )
 
     def email_exists(self, email, exclude_user_id=None):
-        sql = "SELECT user_id FROM users WHERE LOWER(user_email) = LOWER(%s)"
-        params = [email]
+        sql = "SELECT user_id FROM users WHERE user_email_lookup = %s"
+        params = [blind_index(email, "user_email")]
         if exclude_user_id is not None:
             sql += " AND user_id <> %s"
             params.append(exclude_user_id)
@@ -73,18 +83,21 @@ class UserRepository:
             db_helper.get_site_db(),
             """
             INSERT INTO users
-                (user_email, user_password_hash, user_name, is_moderator, account_status, enrolled_program, cohort)
+                (user_email, user_email_lookup, user_password_hash, user_name,
+                 is_moderator, account_status, enrolled_program,
+                 cohort)
             VALUES
-                (%s, %s, %s, %s, %s, %s, %s)
+                (%s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
-                user.user_email,
+                encrypt_value(user.user_email, "user_email"),
+                blind_index(user.user_email, "user_email"),
                 user.user_password_hash,
-                user.user_name,
+                encrypt_value(user.user_name, "user_name"),
                 1 if user.is_moderator else 0,
                 user.account_status,
-                user.enrolled_program,
-                user.cohort,
+                encrypt_value(user.enrolled_program, "user_program"),
+                encrypt_value(user.cohort, "user_cohort"),
             ),
         )
 
@@ -110,11 +123,19 @@ class UserRepository:
             UPDATE users
             SET user_name = %s,
                 user_email = %s,
+                user_email_lookup = %s,
                 enrolled_program = %s,
                 cohort = %s
             WHERE user_id = %s
             """,
-            (user.user_name, user.user_email, user.enrolled_program, user.cohort, user.user_id),
+            (
+                encrypt_value(user.user_name, "user_name"),
+                encrypt_value(user.user_email, "user_email"),
+                blind_index(user.user_email, "user_email"),
+                encrypt_value(user.enrolled_program, "user_program"),
+                encrypt_value(user.cohort, "user_cohort"),
+                user.user_id,
+            ),
         )
 
     def update_account_status(self, user: User):

@@ -10,7 +10,6 @@ permissions:
   contents: read
 
 env:
-  FLASK_SECRET_KEY: ci-test-secret
   DB_HOST: 127.0.0.1
   DB_PORT: "3306"
   DB_USER: root
@@ -65,6 +64,12 @@ jobs:
             path: tests/test_transport_and_infrastructure.py
           - name: Validation and models
             path: tests/test_validation_and_models.py
+          - name: Data protection
+            path: tests/test_data_protection.py
+          - name: Encryption migration
+            path: tests/test_data_migration.py
+          - name: Encryption key initialization
+            path: tests/test_key_initialization.py
 
     steps:
       - name: Check out repository
@@ -90,6 +95,13 @@ jobs:
             -r flask_admin_frontend/requirements.txt \
             -r flask_admin_backend/requirements.txt \
             -r tests/requirements.txt
+
+      - name: Generate ephemeral test secrets
+        shell: bash
+        run: |
+          echo "FLASK_SECRET_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(64))')" >> "$GITHUB_ENV"
+          echo "INTERNAL_TOKEN=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')" >> "$GITHUB_ENV"
+          echo "DATA_ENCRYPTION_KEY=$(python -c 'import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())')" >> "$GITHUB_ENV"
 
       - name: Run ${{ matrix.name }} tests
         run: python -m pytest "${{ matrix.path }}" -v

@@ -10,6 +10,12 @@ from .logs_monitoring.security_event_logger import configure_security_logging
 def create_app():
     app = Flask(__name__)
     app.config.from_object("app.config.Config")
+    for config_name, environment_name in (
+        ("SECRET_KEY", "FLASK_SECRET_KEY"),
+        ("INTERNAL_TOKEN", "INTERNAL_TOKEN"),
+    ):
+        if not str(app.config.get(config_name) or "").strip():
+            raise RuntimeError(f"{environment_name} must be set to a non-empty secret.")
 
     configure_security_logging(
         app,

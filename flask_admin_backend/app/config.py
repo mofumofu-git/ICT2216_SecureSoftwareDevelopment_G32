@@ -1,14 +1,7 @@
 import os
-import secrets
-
-
-def _secret_key():
-    return os.environ.get("FLASK_SECRET_KEY") or secrets.token_urlsafe(32)
-
-
 class Config:
-    SECRET_KEY = _secret_key()
-    INTERNAL_TOKEN = os.environ.get("INTERNAL_TOKEN", "")
+    SECRET_KEY = os.environ.get("FLASK_SECRET_KEY")
+    INTERNAL_TOKEN = os.environ.get("INTERNAL_TOKEN")
     DB_HOST = os.environ.get("DB_HOST", "db")
     DB_PORT = int(os.environ.get("DB_PORT", "3306"))
     DB_USER = os.environ.get("DB_USER", "root")

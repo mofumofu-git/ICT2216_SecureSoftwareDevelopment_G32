@@ -68,7 +68,13 @@ def test_admin_repository_maps_records_checks_duplicates_and_updates_fields():
             None,
         ]
         helper.execute.side_effect = [1, 1]
-        with patch("app.dao.admin_repository.db_helper", helper):
+        with patch("app.dao.admin_repository.db_helper", helper), patch(
+            "app.dao.admin_repository.encrypt_value",
+            side_effect=lambda value, field: f"enc:{field}:{value}",
+        ), patch(
+            "app.dao.admin_repository.blind_index",
+            side_effect=lambda value, field: f"idx:{field}:{value.casefold()}",
+        ):
             repository = AdminRepository()
             admin = repository.find_by_email("A@example.com")
             assert (admin.admin_id, admin.admin_email, admin.admin_password, admin.admin_name) == (
@@ -85,9 +91,20 @@ def test_admin_repository_maps_records_checks_duplicates_and_updates_fields():
             assert repository.update_profile(admin) == 1
             assert repository.update_password(admin) == 1
 
-        assert helper.fetch_one.call_args_list[0].args[2] == ("A@example.com",)
-        assert helper.fetch_one.call_args_list[2].args[2] == ("used@example.com", 4)
-        assert helper.execute.call_args_list[0].args[2] == ("Updated", "a@example.com", 4)
+        assert helper.fetch_one.call_args_list[0].args[2] == (
+            "idx:admin_email:a@example.com",
+        )
+        assert helper.fetch_one.call_args_list[2].args[2] == (
+            "idx:admin_email:used@example.com",
+            4,
+        )
+        assert helper.execute.call_args_list[0].args[2] == (
+            "enc:admin_name:Updated",
+            "idx:admin_name:updated",
+            "enc:admin_email:a@example.com",
+            "idx:admin_email:a@example.com",
+            4,
+        )
         assert helper.execute.call_args_list[1].args[2] == ("new-hash", 4)
 
 
@@ -125,7 +142,13 @@ def test_admin_user_repository_reads_filters_converts_and_persists_users():
         helper.fetch_all.side_effect = [[row], [row], [row]]
         helper.fetch_one.side_effect = [row, {"user_id": 7}, None]
         helper.execute.side_effect = [11, 1, 1]
-        with patch("app.dao.user_repository.db_helper", helper):
+        with patch("app.dao.user_repository.db_helper", helper), patch(
+            "app.dao.user_repository.encrypt_value",
+            side_effect=lambda value, field: f"enc:{field}:{value}",
+        ), patch(
+            "app.dao.user_repository.blind_index",
+            side_effect=lambda value, field: f"idx:{field}:{value.casefold()}",
+        ):
             repository = UserRepository()
             assert repository.find_all()[0].user_id == 7
             assert repository.find_by_role(True)[0].is_moderator is True
@@ -141,7 +164,16 @@ def test_admin_user_repository_reads_filters_converts_and_persists_users():
         assert helper.fetch_all.call_args_list[1].args[2] == (1,)
         assert "user_id <> %s" in helper.fetch_one.call_args_list[-1].args[1]
         insert_params = helper.execute.call_args_list[0].args[2]
-        assert insert_params == ("updated@example.com", "hash", "Updated", 0, "disabled", "CS", "2027")
+        assert insert_params == (
+            "enc:user_email:updated@example.com",
+            "idx:user_email:updated@example.com",
+            "hash",
+            "enc:user_name:Updated",
+            0,
+            "disabled",
+            "enc:user_program:CS",
+            "enc:user_cohort:2027",
+        )
 
 
 @pytest.mark.parametrize("moderator", [True, False])
@@ -273,7 +305,15 @@ def test_discussion_module_repository_builds_search_access_queries_and_fallbacks
         row = {"id": 2, "module_code": "ICT2", "module_name": "Test", "name": "ICT2 Test"}
         helper = Mock()
         helper.fetch_all.return_value = [row]
-        helper.fetch_one.side_effect = [row, None, None, None, {"ok": 1}]
+        helper.fetch_one.side_effect = [
+            {"enrolled_program": "Security"},
+            row,
+            None,
+            {"enrolled_program": "Security"},
+            None,
+            None,
+            {"ok": 1},
+        ]
         with patch("app.dao.module_repository.db_helper", helper):
             repository = ModuleRepository()
             modules = repository.find_all(search="50%", user_id=7)
@@ -284,7 +324,7 @@ def test_discussion_module_repository_builds_search_access_queries_and_fallbacks
 
         query, params = helper.fetch_all.call_args.args
         assert "user_module" in query and "module_program" in query and "LIKE %s" in query
-        assert params == (7, 7, 7, "%50\\%%")
+        assert params == (7, 7, "Security", "%50\\%%")
 
 
 def test_discussion_topic_repository_crud_and_graph_deletion():

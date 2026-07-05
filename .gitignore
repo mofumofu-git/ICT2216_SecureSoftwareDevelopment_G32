@@ -7,8 +7,7 @@ __pycache__/
 # Local secrets
 .env
 .env.*
-!.env.example
+secrets/
 
 # Local Python virtual environment
 .venv/
-.env

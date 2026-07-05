@@ -26,6 +26,11 @@ class ModuleRepository:
         params = []
 
         if user_id is not None:
+            user = db_helper.fetch_one(
+                "SELECT enrolled_program FROM users WHERE user_id = %s",
+                (user_id,),
+            )
+            enrolled_program = user["enrolled_program"] if user else ""
             sql += """
                 AND (
                     EXISTS (
@@ -38,15 +43,12 @@ class ModuleRepository:
                     )
                     OR EXISTS (
                         SELECT 1 FROM module_program mp_access
-                        JOIN users u_prog ON u_prog.user_id = %s
                         WHERE mp_access.module_id = m.module_id
-                          AND u_prog.enrolled_program IS NOT NULL
-                          AND u_prog.enrolled_program <> ''
-                          AND mp_access.program_name = u_prog.enrolled_program
+                          AND mp_access.program_name = %s
                     )
                 )
             """
-            params.extend([user_id, user_id, user_id])
+            params.extend([user_id, user_id, enrolled_program])
 
         if search:
             sql += " AND m.module_name LIKE %s ESCAPE '\\\\'"
@@ -93,18 +95,20 @@ class ModuleRepository:
         return row is not None
 
     def user_has_module_access(self, module_id, user_id):
+        user = db_helper.fetch_one(
+            "SELECT enrolled_program FROM users WHERE user_id = %s",
+            (user_id,),
+        )
+        enrolled_program = user["enrolled_program"] if user else ""
         program_row = db_helper.fetch_one(
             """
             SELECT 1
             FROM module_program mp
-            JOIN users u ON u.user_id = %s
             WHERE mp.module_id = %s
-              AND u.enrolled_program IS NOT NULL
-              AND u.enrolled_program <> ''
-              AND mp.program_name = u.enrolled_program
+              AND mp.program_name = %s
             LIMIT 1
             """,
-            (user_id, module_id),
+            (module_id, enrolled_program),
         )
         if program_row is not None:
             return True

@@ -5,6 +5,10 @@ from flask import current_app
 class BackendError(Exception):
     """Raised when the backend returns a non-domain error."""
 
+    def __init__(self, message, status_code=503):
+        super().__init__(message)
+        self.status_code = status_code
+
 
 class AttrDict(dict):
     """Dict that also supports attribute access, so templates and route code
@@ -40,7 +44,7 @@ def rpc_call(target, method, args, kwargs):
         )
     except requests.RequestException as exc:
         current_app.logger.exception("Admin backend RPC request failed")
-        raise BackendError("Backend service unavailable.") from exc
+        raise BackendError("Backend service unavailable.", 503) from exc
 
     try:
         payload = response.json()
@@ -49,17 +53,18 @@ def rpc_call(target, method, args, kwargs):
         try:
             response.raise_for_status()
         except requests.RequestException as status_exc:
-            raise BackendError("Backend request failed.") from status_exc
-        raise BackendError("Backend returned an invalid response.") from exc
+            raise BackendError("Backend request failed.", 502) from status_exc
+        raise BackendError("Backend returned an invalid response.", 502) from exc
 
     if not response.ok:
         error = payload.get("error", {}) if isinstance(payload, dict) else {}
-        raise BackendError(error.get("message", "Backend request failed."))
+        status_code = 503 if response.status_code == 503 else 502
+        raise BackendError(error.get("message", "Backend request failed."), status_code)
     if not payload.get("ok"):
         error = payload.get("error", {})
         if error.get("type") == "ValueError":
             raise ValueError(error.get("message", ""))
-        raise BackendError(error.get("message", "Backend request failed."))
+        raise BackendError(error.get("message", "Backend request failed."), 502)
     return _wrap(payload.get("result"))
 
 

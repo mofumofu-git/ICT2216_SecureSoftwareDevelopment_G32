@@ -1,6 +1,7 @@
 import hmac
 from datetime import datetime
 
+from ..security_utils.data_protection import blind_index, encrypt_value
 from ..db import db_helper
 from ..models import Admin
 
@@ -14,10 +15,10 @@ class AdminRepository:
             """
             SELECT admin_id, admin_email, admin_password_hash AS admin_password, admin_name
             FROM admins
-            WHERE LOWER(admin_email) = LOWER(%s)
+            WHERE admin_email_lookup = %s
             LIMIT 1
             """,
-            (email,),
+            (blind_index(email, "admin_email"),),
         )
         return self._to_admin(row)
 
@@ -125,11 +126,11 @@ class AdminRepository:
             """
             SELECT admin_id
             FROM admins
-            WHERE LOWER(admin_email) = LOWER(%s)
+            WHERE admin_email_lookup = %s
               AND admin_id <> %s
             LIMIT 1
             """,
-            (email, admin_id),
+            (blind_index(email, "admin_email"), admin_id),
         ) is not None
 
     def name_exists_for_other_admin(self, name, admin_id):
@@ -138,11 +139,11 @@ class AdminRepository:
             """
             SELECT admin_id
             FROM admins
-            WHERE LOWER(admin_name) = LOWER(%s)
+            WHERE admin_name_lookup = %s
               AND admin_id <> %s
             LIMIT 1
             """,
-            (name, admin_id),
+            (blind_index(name, "admin_name"), admin_id),
         ) is not None
 
     def update_profile(self, admin: Admin):
@@ -151,10 +152,18 @@ class AdminRepository:
             """
             UPDATE admins
             SET admin_name = %s,
-                admin_email = %s
+                admin_name_lookup = %s,
+                admin_email = %s,
+                admin_email_lookup = %s
             WHERE admin_id = %s
             """,
-            (admin.admin_name, admin.admin_email, admin.admin_id),
+            (
+                encrypt_value(admin.admin_name, "admin_name"),
+                blind_index(admin.admin_name, "admin_name"),
+                encrypt_value(admin.admin_email, "admin_email"),
+                blind_index(admin.admin_email, "admin_email"),
+                admin.admin_id,
+            ),
         )
 
     def update_password(self, admin: Admin):

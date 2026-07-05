@@ -4,6 +4,8 @@ import pymysql
 from flask import g
 from pymysql.cursors import DictCursor
 
+from .security_utils.data_protection import decrypt_row
+
 
 class DatabaseHelper:
     def _connect(self):
@@ -30,12 +32,12 @@ class DatabaseHelper:
     def fetch_one(self, sql, params=None):
         with self.get_db().cursor() as cursor:
             cursor.execute(sql, params or ())
-            return cursor.fetchone()
+            return decrypt_row(cursor.fetchone())
 
     def fetch_all(self, sql, params=None):
         with self.get_db().cursor() as cursor:
             cursor.execute(sql, params or ())
-            return cursor.fetchall()
+            return [decrypt_row(row) for row in cursor.fetchall()]
 
     def execute(self, sql, params=None):
         db = self.get_db()

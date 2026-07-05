@@ -16,11 +16,11 @@ services:
     ports:
       - "5000:5000"
     environment:
-      FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:-}"
+      FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:?Set FLASK_SECRET_KEY in .env}"
       SESSION_COOKIE_SECURE: "false"
       SESSION_IDLE_TIMEOUT_SECONDS: "1800"
       BACKEND_URL: "http://10.10.1.20:8000"
-      INTERNAL_TOKEN: "${INTERNAL_TOKEN:-}"
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}"
       SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
       ACTIVITY_LOG_PATH: "/var/log/security/activity.jsonl"
       SEED_MODERATION_LOGS: "true"
@@ -47,8 +47,9 @@ services:
       context: ./flask_discussion_backend
       dockerfile: Dockerfile
     environment:
-      FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:-}"
-      INTERNAL_TOKEN: "${INTERNAL_TOKEN:-}"
+      FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:?Set FLASK_SECRET_KEY in .env}"
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}"
+      DATA_ENCRYPTION_KEY_FILE: "/run/secrets/data_encryption_key"
       DB_HOST: "10.10.3.30"
       DB_PORT: "3306"
       DB_NAME: website
@@ -67,9 +68,10 @@ services:
     volumes:
       - ./flask_discussion_backend:/app
       - discussion_backend_security_logs:/var/log/security
+      - data_encryption_keys:/run/secrets:ro
     depends_on:
-      db:
-        condition: service_healthy
+      data_encryption_migration:
+        condition: service_completed_successfully
     networks:
       discussion_link:
         ipv4_address: 10.10.1.20
@@ -87,11 +89,11 @@ services:
     ports:
       - "5001:5001"
     environment:
-      FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:-}"
+      FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:?Set FLASK_SECRET_KEY in .env}"
       SESSION_COOKIE_SECURE: "false"
       SESSION_IDLE_TIMEOUT_SECONDS: "1800"
       BACKEND_URL: "http://10.10.2.20:8000"
-      INTERNAL_TOKEN: "${INTERNAL_TOKEN:-}"
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}"
       SECURITY_LOG_PATH: "/var/log/security/security.jsonl"
       SEED_SECURITY_ALERT_RULES: "session_validation,application_error"
       ACTIVITY_LOG_PATH: "/var/log/security/activity.jsonl"
@@ -119,8 +121,9 @@ services:
       context: ./flask_admin_backend
       dockerfile: Dockerfile
     environment:
-      FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:-}"
-      INTERNAL_TOKEN: "${INTERNAL_TOKEN:-}"
+      FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:?Set FLASK_SECRET_KEY in .env}"
+      INTERNAL_TOKEN: "${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}"
+      DATA_ENCRYPTION_KEY_FILE: "/run/secrets/data_encryption_key"
       DB_HOST: "10.10.4.30"
       DB_PORT: "3306"
       ADMIN_DB_NAME: admin
@@ -139,9 +142,10 @@ services:
     volumes:
       - ./flask_admin_backend:/app
       - admin_backend_security_logs:/var/log/security
+      - data_encryption_keys:/run/secrets:ro
     depends_on:
-      db:
-        condition: service_healthy
+      data_encryption_migration:
+        condition: service_completed_successfully
     networks:
       admin_link:
         ipv4_address: 10.10.2.20
@@ -149,6 +153,48 @@ services:
         ipv4_address: 10.10.4.20
       mail_egress:
     restart: unless-stopped
+    logging: *default-logging
+
+  # Creates the encryption key once in a persistent Docker volume and only
+  # validates it on later starts. Key material is never stored in source.
+  data_encryption_key_init:
+    build:
+      context: ./flask_admin_backend
+      dockerfile: Dockerfile
+    command: ["python", "-m", "app.security_utils.key_init"]
+    environment:
+      DATA_ENCRYPTION_KEY_FILE: "/run/secrets/data_encryption_key"
+    volumes:
+      - data_encryption_keys:/run/secrets
+    restart: "no"
+    logging: *default-logging
+
+  # Idempotently upgrades legacy plaintext rows before either backend starts.
+  data_encryption_migration:
+    build:
+      context: ./flask_admin_backend
+      dockerfile: Dockerfile
+    command: ["python", "-m", "app.security_utils.data_migration"]
+    environment:
+      DATA_ENCRYPTION_KEY_FILE: "/run/secrets/data_encryption_key"
+      DB_HOST: "10.10.4.30"
+      DB_PORT: "3306"
+      DB_USER: root
+      DB_PASS: ""
+      ADMIN_DB_NAME: admin
+      SITE_DB_NAME: website
+    volumes:
+      - ./flask_admin_backend:/app:ro
+      - data_encryption_keys:/run/secrets:ro
+    depends_on:
+      data_encryption_key_init:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+    networks:
+      admin_data:
+        ipv4_address: 10.10.4.21
+    restart: "no"
     logging: *default-logging
 
   # ── Database (MySQL 8) ────────────────────────────────────────────────────
@@ -222,3 +268,4 @@ volumes:
   discussion_backend_security_logs:
   admin_frontend_security_logs:
   admin_backend_security_logs:
+  data_encryption_keys:

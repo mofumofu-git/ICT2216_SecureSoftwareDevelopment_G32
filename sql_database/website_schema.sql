@@ -38,16 +38,17 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- -------------------------------------------------------------
 CREATE TABLE `users` (
     `user_id`            INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    `user_email`         VARCHAR(120) NOT NULL,
+    `user_email`         TEXT NOT NULL,
+    `user_email_lookup`  CHAR(64) NULL,
     `user_password_hash` VARCHAR(255) NOT NULL,
-    `user_name`          VARCHAR(64) NOT NULL,
+    `user_name`          TEXT NOT NULL,
 
     `is_moderator`       TINYINT(1) NOT NULL DEFAULT 0,
 
     `points_count`       INT UNSIGNED NOT NULL DEFAULT 0,
 
-    `enrolled_program`   VARCHAR(64) NOT NULL DEFAULT 'PROGRAM_PLACEHOLDER',
-    `cohort`             VARCHAR(32) NOT NULL DEFAULT 'COHORT_PLACEHOLDER',
+    `enrolled_program`   TEXT NOT NULL,
+    `cohort`             TEXT NOT NULL,
 
     `account_status`     ENUM('active', 'disabled') NOT NULL DEFAULT 'active',
 
@@ -57,7 +58,7 @@ CREATE TABLE `users` (
 
     PRIMARY KEY (`user_id`),
 
-    UNIQUE KEY `users_email_unique` (`user_email`)
+    UNIQUE KEY `users_email_lookup_unique` (`user_email_lookup`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- -------------------------------------------------------------
