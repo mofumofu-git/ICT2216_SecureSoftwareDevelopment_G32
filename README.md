@@ -68,7 +68,10 @@ SMTP_USER=replace-with-the-smtp-account
 SMTP_PASS=replace-with-the-smtp-password
 ```
 
-Do rebuild mysql db
+The discussion backend uses the same SMTP sender for password-reset links.
+Existing databases must be migrated to include `website.user_login_otps` and
+`admin.admin_login_otps`; disposable local databases can use the full reset
+procedure below.
 
 # Docker Full Reset: Rebuilding mysql database data after modifying it on dev
 docker compose down

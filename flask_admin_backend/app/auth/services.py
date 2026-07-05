@@ -136,5 +136,4 @@ class AuthService:
             "tls": tls_value in {"1", "true", "yes", "on"},
         }
 
-
 auth_service = AuthService()
