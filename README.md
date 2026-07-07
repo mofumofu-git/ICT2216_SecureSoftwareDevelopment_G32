@@ -57,7 +57,7 @@ Use `(service, log_id)` to identify a record in the combined viewer.
 Administrators can view the combined real-time feed at:
 
 ```
-http://localhost:5001/security-logs
+http://<IP address>:5001/security-logs
 ```
 
 The Security Logs, Activity Logs, and filtered Moderation Logs tabs require a valid administrator session.
