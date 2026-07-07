@@ -114,6 +114,9 @@ def register_security_controls(app, login_endpoint, session_key, authenticated_e
 
     @app.before_request
     def enforce_security_controls():
+        if app.config.get("FORCE_HTTPS", True) and not request.is_secure:
+            return redirect(request.url.replace("http://", "https://", 1), code=308)
+
         if request.endpoint == "static":
             return None
 
@@ -141,6 +144,12 @@ def register_security_controls(app, login_endpoint, session_key, authenticated_e
     @app.after_request
     def add_security_headers(response):
         response.headers["Content-Security-Policy"] = CSP_POLICY
+        hsts_max_age = int(app.config.get("HSTS_MAX_AGE_SECONDS", 0))
+        if hsts_max_age > 0 and request.is_secure:
+            hsts = f"max-age={hsts_max_age}"
+            if app.config.get("HSTS_INCLUDE_SUBDOMAINS", False):
+                hsts += "; includeSubDomains"
+            response.headers.setdefault("Strict-Transport-Security", hsts)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "same-origin")

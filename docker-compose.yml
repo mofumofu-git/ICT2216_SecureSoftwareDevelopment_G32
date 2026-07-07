@@ -17,7 +17,10 @@ services:
       - "5000:5000"
     environment:
       FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:?Set FLASK_SECRET_KEY in .env}"
-      SESSION_COOKIE_SECURE: "false"
+      SESSION_COOKIE_SECURE: "true"
+      FORCE_HTTPS: "true"
+      TRUST_PROXY_HEADERS: "true"
+      HSTS_MAX_AGE_SECONDS: "31536000"
       SESSION_IDLE_TIMEOUT_SECONDS: "1800"
       BACKEND_URL: "http://10.10.1.20:8000"
       INTERNAL_TOKEN: "${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}"
@@ -90,7 +93,10 @@ services:
       - "5001:5001"
     environment:
       FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:?Set FLASK_SECRET_KEY in .env}"
-      SESSION_COOKIE_SECURE: "false"
+      SESSION_COOKIE_SECURE: "true"
+      FORCE_HTTPS: "true"
+      TRUST_PROXY_HEADERS: "true"
+      HSTS_MAX_AGE_SECONDS: "31536000"
       SESSION_IDLE_TIMEOUT_SECONDS: "1800"
       BACKEND_URL: "http://10.10.2.20:8000"
       INTERNAL_TOKEN: "${INTERNAL_TOKEN:?Set INTERNAL_TOKEN in .env}"

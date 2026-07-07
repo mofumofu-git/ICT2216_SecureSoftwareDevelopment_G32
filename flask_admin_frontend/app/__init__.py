@@ -1,4 +1,5 @@
 from flask import Flask
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .logs_monitoring.activity_audit_logger import configure_activity_logging
 from .auth import auth_bp, current_admin
@@ -10,6 +11,9 @@ from .logs_monitoring.security_event_logger import configure_security_logging
 def create_app():
     app = Flask(__name__)
     app.config.from_object("app.config.Config")
+    if app.config.get("TRUST_PROXY_HEADERS", False):
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
     for config_name, environment_name in (
         ("SECRET_KEY", "FLASK_SECRET_KEY"),
         ("INTERNAL_TOKEN", "INTERNAL_TOKEN"),
