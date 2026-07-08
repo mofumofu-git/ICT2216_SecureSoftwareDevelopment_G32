@@ -24,5 +24,5 @@ jobs:
             # touches secrets or database data.
             docker compose -f /home/docker-admin/ICT2216_SecureSoftwareDevelopment_G32/docker-compose.yml down
             docker compose -f /home/docker-admin/ICT2216_SecureSoftwareDevelopment_G32/docker-compose.yml build --no-cache
-            docker compose -f /home/docker-admin/ICT2216_SecureSoftwareDevelopment_G32/docker-compose.yml up
+            docker compose -f /home/docker-admin/ICT2216_SecureSoftwareDevelopment_G32/docker-compose.yml up -d
             bash run_tests.sh
