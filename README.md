@@ -111,11 +111,13 @@ Existing databases must be migrated to include `website.user_login_otps` and
 procedure below.
 
 # Docker Full Reset: Rebuilding mysql database data after modifying it on dev
+'''powershell
 docker compose down
 rmdir /s /q sql_database\mysql_data
 mkdir sql_database\mysql_data
 docker compose build --no-cache
 docker compose up -d
+'''
 
 # Unit test suite
 

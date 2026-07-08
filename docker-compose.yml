@@ -11,7 +11,7 @@ services:
     image: nginx:alpine
     container_name: nginx-proxy
     ports:
-      - "80:80" # Listens on your host's 172.31.48.x IP
+      - "80:80" 
       - "443:443"
     volumes:
       - ./nginx-proxy/default.conf:/etc/nginx/conf.d/default.conf:ro
@@ -29,7 +29,7 @@ services:
 
   # ── Discussion frontend (Flask, presentation tier) ────────────────────────
   # Internet-facing. Renders templates, holds sessions/CSRF, owns no DB driver.
-  # Talks to its backend over the internal "discussion_link" network only.
+  # Talks to its backend over the internal "forum_backend_network" network only.
   forum_web:
     container_name: web-server-forum
     build:
@@ -61,8 +61,8 @@ services:
     logging: *default-logging
 
   # ── Discussion backend (Flask, logic + data tier) ─────────────────────────
-  # No published ports. Reachable only by discussion_frontend (discussion_link).
-  # Only this tier can reach the database (discussion_data).
+  # No published ports. Reachable only by discussion_frontend (forum_backend_network).
+  # Only this tier can reach the database (forum_backend_to_database).
   forum_backend:
     build: 
       context: ./flask_discussion_backend
@@ -130,7 +130,6 @@ services:
       - discussion_frontend_security_logs:/var/log/security-sources/discussion_frontend:ro
       - discussion_backend_security_logs:/var/log/security-sources/discussion_backend:ro
       - admin_backend_security_logs:/var/log/security-sources/admin_backend:ro
-      # - ./admin:/usr/share/nginx/html:ro
     depends_on:
       admin_backend:
         condition: service_started

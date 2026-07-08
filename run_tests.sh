@@ -1,12 +1,5 @@
 #!/usr/bin/env bash
-# Linux twin of run_tests.cmd — runs the pytest suite with ephemeral secrets.
-#
-# Self-contained so it works on a fresh EC2 host: it creates/reuses a local
-# virtualenv (.venv, gitignored) and installs the app + test requirements, then
-# runs the same suite the CI does. Requires python3 (3.10+) on the instance.
-#
-# Invoked on the EC2 instance by the "Deploy to EC2" workflow after the stack
-# is (re)started, so a red run in the Actions tab flags a broken deploy.
+# Bash File to manually check for code integration
 set -euo pipefail
 
 cd "$(dirname "$0")"

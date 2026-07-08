@@ -1,4 +1,4 @@
-name: Deploy to EC2
+name: Deployment to EC2
 on:
   push:
     branches: [main]
@@ -17,11 +17,11 @@ jobs:
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
             set -e
-            # >>> Change this to the path where the repo is cloned on the instance <<<
+            
             cd /home/docker-admin/ICT2216_SecureSoftwareDevelopment_G32
             git pull origin main
-            # Rebuild and restart the Docker Compose stack. .env and
-            # touches secrets or database data.
+            
+            # Rebuild and restart the Docker Compose stack. .env, touches secrets or database data.
             docker compose -f /home/docker-admin/ICT2216_SecureSoftwareDevelopment_G32/docker-compose.yml down
             docker compose -f /home/docker-admin/ICT2216_SecureSoftwareDevelopment_G32/docker-compose.yml build --no-cache
             docker compose -f /home/docker-admin/ICT2216_SecureSoftwareDevelopment_G32/docker-compose.yml up -d

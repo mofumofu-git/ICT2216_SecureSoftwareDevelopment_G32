@@ -1,4 +1,4 @@
-name: Flask CI
+name: Flask Integration Test
 
 on:
   push:
@@ -9,14 +9,14 @@ on:
 permissions:
   contents: read
 
-# env:
-#   DB_HOST: 127.0.0.1
-#   DB_PORT: "3306"
-#   DB_USER: root
-#   DB_PASS: ""
-#   DB_NAME: website
-#   ADMIN_DB_NAME: admin
-#   SITE_DB_NAME: website
+env:
+  DB_HOST: 127.0.0.1
+  DB_PORT: "3306"
+  DB_USER: root
+  DB_PASS: ""
+  DB_NAME: website
+  ADMIN_DB_NAME: admin
+  SITE_DB_NAME: website
 
 jobs:
   syntax:
