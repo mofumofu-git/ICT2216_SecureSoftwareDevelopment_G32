@@ -31,7 +31,6 @@ except ModuleNotFoundError:
     sys.modules["pymysql"] = pymysql_stub
     sys.modules["pymysql.cursors"] = cursors_stub
 
-
 try:
     import fcntl  # noqa: F401
 except ModuleNotFoundError:
