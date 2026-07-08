@@ -19,9 +19,7 @@ jobs:
             set -e
             
             cd /home/docker-admin/ICT2216_SecureSoftwareDevelopment_G32
-            # Force the checkout to match origin/main. Unlike `git pull`, this
-            # never aborts on local drift (e.g. a file edited on the instance);
-            # .env and sql_database/mysql_data/ are gitignored, so they survive.
+            # Align Codebase to the git repository
             git fetch origin main
             git reset --hard origin/main
             
