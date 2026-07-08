@@ -17,13 +17,12 @@ jobs:
           script: |
             set -e
             # >>> Change this to the path where the repo is cloned on the instance <<<
-            cd /home/ubuntu/ICT2216_SecureSoftwareDevelopment_G32
+            cd /home/docker-admin/ICT2216_SecureSoftwareDevelopment_G32
             git pull origin main
             # Rebuild and restart the Docker Compose stack. .env and
-            # sql_database/mysql_data/ are gitignored, so the pull never
             # touches secrets or database data.
-            docker compose up -d --build --remove-orphans
-            docker image prune -f
-            # Run the test suite on the instance after the redeploy. A failure
-            # here makes the workflow run red so you see the broken deploy.
+            docker compose -f /home/docker-admin/ICT2216_SecureSoftwareDevelopment_G32/docker-compose.yml down
+            docker compose -f /home/docker-admin/ICT2216_SecureSoftwareDevelopment_G32/docker-compose.yml  build --no-cache 
+            docker compose -f /home/docker-admin/ICT2216_SecureSoftwareDevelopment_G32/docker-compose.yml up
+            
             bash run_tests.sh
