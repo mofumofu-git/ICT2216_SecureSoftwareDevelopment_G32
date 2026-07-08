@@ -56,8 +56,8 @@ services:
       DB_HOST: "10.10.3.30"
       DB_PORT: "3306"
       DB_NAME: website
-      DB_USER: root
-      DB_PASS: ""
+      DB_USER: discussion_app
+      DB_PASS: "${DISCUSSION_DB_PASSWORD:?Set DISCUSSION_DB_PASSWORD in .env}"
       SMTP_HOST: "${SMTP_HOST:-}"
       SMTP_PORT: "${SMTP_PORT:-}"
       SMTP_FROM: "${SMTP_FROM:-}"
@@ -134,8 +134,8 @@ services:
       DB_PORT: "3306"
       ADMIN_DB_NAME: admin
       SITE_DB_NAME: website
-      DB_USER: root
-      DB_PASS: ""
+      DB_USER: admin_app
+      DB_PASS: "${ADMIN_DB_PASSWORD:?Set ADMIN_DB_PASSWORD in .env}"
       SMTP_HOST: "${SMTP_HOST:-}"
       SMTP_PORT: "${SMTP_PORT:-}"
       SMTP_FROM: "${SMTP_FROM:-}"
@@ -185,8 +185,8 @@ services:
       DATA_ENCRYPTION_KEY_FILE: "/run/secrets/data_encryption_key"
       DB_HOST: "10.10.4.30"
       DB_PORT: "3306"
-      DB_USER: root
-      DB_PASS: ""
+      DB_USER: admin_app
+      DB_PASS: "${ADMIN_DB_PASSWORD:?Set ADMIN_DB_PASSWORD in .env}"
       ADMIN_DB_NAME: admin
       SITE_DB_NAME: website
     volumes:
@@ -211,12 +211,12 @@ services:
       context: ./sql_database
       dockerfile: docker_files/Dockerfile
     environment:
-      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}"
       MYSQL_DATABASE: website
     volumes:
       - ./sql_database/mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "--silent"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
       interval: 10s
       timeout: 5s
       retries: 6

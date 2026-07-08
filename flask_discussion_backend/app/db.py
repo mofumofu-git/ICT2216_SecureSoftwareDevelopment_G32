@@ -12,7 +12,7 @@ class DatabaseHelper:
         return pymysql.connect(
             host=os.environ.get("DB_HOST", "db"),
             port=int(os.environ.get("DB_PORT", "3306")),
-            user=os.environ.get("DB_USER", "root"),
+            user=os.environ.get("DB_USER", "discussion_app"),
             password=os.environ.get("DB_PASS", ""),
             database=os.environ.get("DB_NAME", "website"),
             cursorclass=DictCursor,

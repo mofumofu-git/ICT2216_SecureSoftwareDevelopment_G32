@@ -22,7 +22,7 @@ def _connect(database: str):
     return pymysql.connect(
         host=os.environ.get("DB_HOST", "db"),
         port=int(os.environ.get("DB_PORT", "3306")),
-        user=os.environ.get("DB_USER", "root"),
+        user=os.environ.get("DB_USER", "admin_app"),
         password=os.environ.get("DB_PASS", ""),
         database=database,
         cursorclass=DictCursor,
