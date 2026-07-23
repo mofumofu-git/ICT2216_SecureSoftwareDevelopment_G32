@@ -1,4 +1,4 @@
-FROM mysql:8.0
+FROM mysql:9.7
 
 ENV MYSQL_DATABASE=website
 
